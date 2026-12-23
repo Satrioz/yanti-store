@@ -72,3 +72,51 @@ const ShopView = (() => {
 
   return Object.freeze({ init, setType, resetFilter });
 })();
+
+// ── FilterSheet ───────────────────────────────────────────────────────────────
+// Di HP, brand & harga ada di panel bawah supaya produk langsung terlihat.
+// Di layar lebar panel ini tampil biasa (CSS), fungsi di sini tidak berefek.
+
+const FilterSheet = (() => {
+  let _opener = null;
+
+  function open() {
+    _opener = document.activeElement;
+    document.body.classList.add("filter-open");
+    // Tunggu panel tampil (visibility) dulu, baru pindahkan fokus ke dalamnya.
+    setTimeout(
+      () => document.querySelector("#filter-sheet .filter-sheet__close")?.focus(),
+      50,
+    );
+  }
+
+  function close() {
+    if (!document.body.classList.contains("filter-open")) return;
+    document.body.classList.remove("filter-open");
+    _opener?.focus?.();
+  }
+
+  /** Dipanggil setiap daftar produk dirender ulang. */
+  function update(filter, count) {
+    const active =
+      (filter.brand !== "semua" ? 1 : 0) +
+      (filter.priceMin !== PRICE_RANGE.min || filter.priceMax !== PRICE_RANGE.max
+        ? 1
+        : 0);
+    const badge = document.getElementById("filter-count-badge");
+    if (badge) {
+      badge.textContent = String(active);
+      badge.classList.toggle("hidden", active === 0);
+    }
+    UIUtils.setText(
+      "filter-sheet-apply",
+      count === 0 ? "Tidak ada produk" : `Lihat ${count} produk`,
+    );
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") close();
+  });
+
+  return Object.freeze({ open, close, update });
+})();

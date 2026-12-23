@@ -113,6 +113,7 @@ func setPassword(conn *sql.DB, username, password string) error {
 
 func serve(cfg *config.Config, conn *sql.DB) error {
 	mime.AddExtensionType(".webmanifest", "application/manifest+json")
+	mime.AddExtensionType(".woff2", "font/woff2")
 
 	// Wire up layers: repository → service → handler
 	productRepo := repository.NewProductRepository(conn)

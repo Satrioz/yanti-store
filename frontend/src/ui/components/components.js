@@ -138,6 +138,9 @@ const Components = (() => {
         <p class="pmodal__desc">${esc(product.desc)}</p>
         ${section("Pilih Warna", colors, "color")}
         ${section("Pilih Ukuran", sizes, "size")}
+        <button type="button" class="pmodal__share" onclick="ProductModalView.share(${product.id})">
+          📤 Bagikan ke WhatsApp
+        </button>
         <div class="pmodal__actions">
           <button class="btn-primary pmodal__btn-cart" id="pmodal-cart-btn"
             onclick="ProductModalView.addToCart(${product.id})">
@@ -145,9 +148,6 @@ const Components = (() => {
           </button>
           ${_wishBtnLabel(product.id, isWish)}
         </div>
-        <button type="button" class="pmodal__share" onclick="ProductModalView.share(${product.id})">
-          📤 Bagikan ke WhatsApp
-        </button>
       </div>`;
   }
 

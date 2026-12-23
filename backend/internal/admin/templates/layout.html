@@ -13,10 +13,10 @@
   <header class="topbar">
     <a class="brand" href="/admin/">🕌 <span>Admin</span></a>
     <nav class="nav">
-      <a href="/admin/" class="{{if eq .Nav "dashboard"}}active{{end}}">📊<span>Ringkasan</span></a>
-      <a href="/admin/orders" class="{{if eq .Nav "orders"}}active{{end}}">🧾<span>Pesanan</span></a>
-      <a href="/admin/products" class="{{if eq .Nav "products"}}active{{end}}">👗<span>Produk</span></a>
-      <a href="/admin/settings" class="{{if eq .Nav "settings"}}active{{end}}">⚙️<span>Pengaturan</span></a>
+      <a href="/admin/" class="{{if eq .Nav "dashboard"}}active{{end}}"><span class="nav__ico" aria-hidden="true">📊</span><span>Ringkasan</span></a>
+      <a href="/admin/orders" class="{{if eq .Nav "orders"}}active{{end}}"><span class="nav__ico" aria-hidden="true">🧾</span><span>Pesanan</span></a>
+      <a href="/admin/products" class="{{if eq .Nav "products"}}active{{end}}"><span class="nav__ico" aria-hidden="true">👗</span><span>Produk</span></a>
+      <a href="/admin/settings" class="{{if eq .Nav "settings"}}active{{end}}"><span class="nav__ico" aria-hidden="true">⚙️</span><span>Pengaturan</span></a>
     </nav>
     <div class="topbar__right">
       <a href="/" target="_blank" rel="noopener" class="link-muted">Lihat toko ↗</a>

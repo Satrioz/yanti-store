@@ -107,6 +107,8 @@
         input.value = "";
         return;
       }
+      var name = document.getElementById("photo-name");
+      if (name) name.textContent = f.name;
       var img = document.createElement("img");
       img.alt = "Pratinjau foto";
       img.src = URL.createObjectURL(f);

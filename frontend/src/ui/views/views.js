@@ -189,6 +189,7 @@ const ProductGridView = (() => {
     const count = document.getElementById("result-count");
 
     if (count) count.textContent = `${filtered.length} produk`;
+    if (typeof FilterSheet !== "undefined") FilterSheet.update(filter, filtered.length);
 
     // Update active tags
     UIUtils.setHtml("active-filter-tags", Components.activeFilterTags(filter));
@@ -567,6 +568,8 @@ const OrderView = (() => {
     }
 
     const pickup = c.deliveryMethod === "ambil";
+    if (c.deliveryMethod !== "antar") _clearErrors(document.getElementById("order-zone"));
+    if (pickup) _clearErrors(document.getElementById("order-address"));
     UIUtils.setText("order-address-label", pickup ? "Alamat (opsional)" : "Alamat Pengiriman");
 
     const { items, total } = CartService.getSnapshot();
@@ -575,6 +578,46 @@ const OrderView = (() => {
       Components.orderSummary(items, { subtotal: total, ...c }),
     );
   }
+
+  // ── Pesan error di bawah kolom yang salah ────────────────────────────────
+
+  function _clearErrors(el) {
+    if (el === null) return;
+    const scope = document.getElementById(ID);
+    const targets = el ? [el] : scope?.querySelectorAll(".is-invalid") ?? [];
+    targets.forEach((input) => {
+      input.classList.remove("is-invalid");
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-describedby");
+      document.getElementById(`${input.id}-error`)?.remove();
+    });
+  }
+
+  function _showError(fieldId, message) {
+    const input = fieldId && document.getElementById(fieldId);
+    if (!input) {
+      UIUtils.showToast(`⚠️ ${message}`);
+      return;
+    }
+    const msg = document.createElement("p");
+    msg.className = "field-error";
+    msg.id = `${fieldId}-error`;
+    msg.setAttribute("role", "alert");
+    msg.textContent = message;
+    input.classList.add("is-invalid");
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", msg.id);
+    input.insertAdjacentElement("afterend", msg);
+    input.scrollIntoView({ block: "center", behavior: "smooth" });
+    input.focus({ preventScroll: true });
+  }
+
+  // Pesan hilang begitu kolomnya diperbaiki.
+  ["input", "change"].forEach((type) =>
+    document.addEventListener(type, (e) => {
+      if (e.target.classList?.contains("is-invalid")) _clearErrors(e.target);
+    }),
+  );
 
   let _submitting = false;
 
@@ -587,9 +630,10 @@ const OrderView = (() => {
       note: document.getElementById("order-note")?.value.trim() ?? "",
       ..._choices(),
     };
-    const { valid, message } = OrderService.validate(formData);
+    _clearErrors();
+    const { valid, message, field } = OrderService.validate(formData);
     if (!valid) {
-      UIUtils.showToast(message);
+      _showError(field, message);
       return;
     }
 
@@ -765,6 +809,7 @@ const HeroView = (() => {
     UIUtils.setText("hero-count-fashion", `${counts.fashion} Produk`);
     UIUtils.setText("hero-count-beauty", `${counts.beauty} Produk`);
     UIUtils.setText("hero-count-promo", `${counts.promo} Promo`);
+    UIUtils.setText("stat-total", String(counts.fashion + counts.beauty));
   }
   return Object.freeze({ render });
 })();

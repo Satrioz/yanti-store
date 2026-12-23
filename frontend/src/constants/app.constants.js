@@ -55,11 +55,11 @@ const BEAUTY_BRANDS = Object.freeze([
 // ── Sort ──────────────────────────────────────────────────────────────────────
 
 const SORT_OPTIONS = Object.freeze([
-  { id: "default", label: "Urutan Default" },
-  { id: "price-asc", label: "Harga: Rendah → Tinggi" },
-  { id: "price-desc", label: "Harga: Tinggi → Rendah" },
-  { id: "name-asc", label: "Nama: A → Z" },
-  { id: "name-desc", label: "Nama: Z → A" },
+  { id: "default", label: "Urutkan" },
+  { id: "price-asc", label: "Termurah" },
+  { id: "price-desc", label: "Termahal" },
+  { id: "name-asc", label: "Nama A → Z" },
+  { id: "name-desc", label: "Nama Z → A" },
 ]);
 
 // ── Default filter state ──────────────────────────────────────────────────────

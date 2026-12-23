@@ -4,12 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Yanti Store</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="preload" href="assets/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/playfair-display-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/css/style.css" />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#c084b0" />
@@ -58,7 +54,7 @@
     <section class="hero">
       <div class="hero__inner">
         <div class="fade-in-up">
-          <p class="hero__label">✨ Koleksi Terbaru 2025</p>
+          <p class="hero__label">✨ Koleksi Terbaru</p>
           <h1 class="hero__title">
             Fashion & Beauty<br /><span>Terbaik Untukmu</span>
           </h1>
@@ -160,16 +156,17 @@
         </div>
         <div class="stats-grid">
           <div>
-            <p class="stat__number" id="stat-total">32+</p>
+            <p class="stat__number" id="stat-total">–</p>
             <p class="stat__label">Produk Pilihan</p>
           </div>
           <div>
-            <p class="stat__number">500+</p>
-            <p class="stat__label">Pelanggan Puas</p>
+            <p class="stat__number">3</p>
+            <p class="stat__label">Brand Pilihan</p>
           </div>
           <div>
-            <p class="stat__number">3+</p>
-            <p class="stat__label">Tahun Berdiri</p>
+            <!-- Hanya tulis angka yang benar (mis. jumlah pelanggan asli). -->
+            <p class="stat__number">COD</p>
+            <p class="stat__label">Bayar di Tempat</p>
           </div>
         </div>
       </div>
@@ -198,7 +195,7 @@
     <aside class="cart-sidebar" id="cart-sidebar">
       <div class="cart-sidebar__header">
         <h3 class="cart-sidebar__title">🛍️ Keranjang</h3>
-        <button class="cart-sidebar__close" onclick="CartView.close()">
+        <button class="cart-sidebar__close" onclick="CartView.close()" aria-label="Tutup keranjang">
           ✕
         </button>
       </div>
@@ -295,6 +292,7 @@
             class="form-input"
             id="order-address"
             rows="3"
+            autocomplete="street-address"
             placeholder="Jl. Contoh No.1, Kecamatan, Kota"
           ></textarea>
         </div>

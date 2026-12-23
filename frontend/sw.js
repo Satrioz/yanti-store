@@ -6,13 +6,15 @@
 // - Panel admin dan pengiriman pesanan tidak pernah di-cache.
 //
 // Naikkan VERSION bila daftar SHELL berubah.
-const VERSION = "yanti-v1";
+const VERSION = "yanti-v2";
 const SHELL = [
   "/index.html",
   "/shop.html",
   "/manifest.webmanifest",
   "/assets/css/style.css",
   "/assets/icons/icon-192.png",
+  "/assets/fonts/dm-sans-latin.woff2",
+  "/assets/fonts/playfair-display-latin.woff2",
   "/src/config/app.config.js",
   "/src/constants/app.constants.js",
   "/src/models/models.js",

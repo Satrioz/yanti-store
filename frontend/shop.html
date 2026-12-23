@@ -4,12 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Yanti Store — Semua Produk</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="preload" href="assets/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/playfair-display-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/css/style.css" />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="theme-color" content="#c084b0" />
@@ -96,20 +92,48 @@
     <!-- FILTER ROW -->
     <div class="shop-filter-row">
       <div class="shop-filter-row__inner">
-        <!-- Kategori -->
-        <div>
+        <!-- Kategori: di HP jadi satu baris yang bisa digeser -->
+        <div class="filter-cat">
           <p class="shop-filter-label">📂 Kategori</p>
           <div class="pills" id="category-pills"></div>
         </div>
 
-        <!-- Brand -->
-        <div>
-          <p class="shop-filter-label">🏷️ Brand</p>
-          <div class="pills" id="brand-pills"></div>
+        <!-- Brand + harga: di HP pindah ke panel bawah (tombol "Filter") -->
+        <div class="filter-sheet-overlay" onclick="FilterSheet.close()"></div>
+        <div
+          class="filter-sheet"
+          id="filter-sheet"
+          role="dialog"
+          aria-labelledby="filter-sheet-title"
+        >
+          <div class="filter-sheet__head">
+            <h3 class="filter-sheet__title" id="filter-sheet-title">Filter</h3>
+            <button
+              class="filter-sheet__close"
+              onclick="FilterSheet.close()"
+              aria-label="Tutup filter"
+            >
+              ✕
+            </button>
+          </div>
+          <div>
+            <p class="shop-filter-label">🏷️ Brand</p>
+            <div class="pills" id="brand-pills"></div>
+          </div>
+          <div id="price-range-wrap"></div>
+          <div class="filter-sheet__foot">
+            <button class="btn-outline" onclick="ShopView.resetFilter()">
+              Reset
+            </button>
+            <button
+              class="btn-primary"
+              id="filter-sheet-apply"
+              onclick="FilterSheet.close()"
+            >
+              Lihat produk
+            </button>
+          </div>
         </div>
-
-        <!-- Price range slider -->
-        <div id="price-range-wrap"></div>
       </div>
     </div>
 
@@ -126,9 +150,15 @@
             ✕ Reset
           </button>
         </div>
-        <div
-          style="display: flex; align-items: center; gap: 8px; flex-shrink: 0"
-        >
+        <div class="sort-controls">
+          <button
+            class="filter-open-btn"
+            onclick="FilterSheet.open()"
+            aria-controls="filter-sheet"
+          >
+            ⚙️ Filter
+            <span class="filter-open-btn__badge hidden" id="filter-count-badge"></span>
+          </button>
           <span class="filter-bar__count" id="result-count"></span>
           <select
             class="sort-select"
@@ -150,6 +180,9 @@
           <p style="font-size: 0.82rem; color: var(--mid); margin-top: 6px">
             Coba ubah filter atau kata kunci
           </p>
+          <button class="btn-outline empty-state__btn" onclick="ShopView.resetFilter()">
+            Hapus pencarian &amp; filter
+          </button>
         </div>
       </div>
     </section>
@@ -177,7 +210,7 @@
     <aside class="cart-sidebar" id="cart-sidebar">
       <div class="cart-sidebar__header">
         <h3 class="cart-sidebar__title">🛍️ Keranjang</h3>
-        <button class="cart-sidebar__close" onclick="CartView.close()">
+        <button class="cart-sidebar__close" onclick="CartView.close()" aria-label="Tutup keranjang">
           ✕
         </button>
       </div>
@@ -274,6 +307,7 @@
             class="form-input"
             id="order-address"
             rows="3"
+            autocomplete="street-address"
             placeholder="Jl. Contoh No.1, Kecamatan, Kota"
           ></textarea>
         </div>

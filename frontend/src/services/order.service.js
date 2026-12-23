@@ -1,19 +1,18 @@
 const OrderService = (() => {
+  /**
+   * @returns {{valid: boolean, message: string, field?: string}}
+   *   field = id elemen form yang salah, untuk menampilkan pesan di bawahnya.
+   */
   function validate({ customerName, customerPhone, address, deliveryMethod, zoneId }) {
-    if (!customerName.trim())
-      return { valid: false, message: "⚠️ Nama lengkap harus diisi." };
-    if (!customerPhone.trim())
-      return { valid: false, message: "⚠️ Nomor WhatsApp harus diisi." };
-    if (!/^\d{8,15}$/.test(customerPhone.trim())) {
-      return {
-        valid: false,
-        message: "⚠️ Nomor WhatsApp tidak valid (8–15 digit angka).",
-      };
-    }
+    const fail = (field, message) => ({ valid: false, message, field });
+    if (!customerName.trim()) return fail("order-name", "Nama lengkap harus diisi.");
+    if (!customerPhone.trim()) return fail("order-wa", "Nomor WhatsApp harus diisi.");
+    if (!/^\d{8,15}$/.test(customerPhone.trim()))
+      return fail("order-wa", "Nomor WhatsApp tidak valid: tulis 8–15 angka, contoh 08123456789.");
     if (deliveryMethod === "antar" && !zoneId)
-      return { valid: false, message: "⚠️ Pilih daerah pengiriman." };
+      return fail("order-zone", "Pilih daerah pengiriman.");
     if (deliveryMethod !== "ambil" && !address.trim())
-      return { valid: false, message: "⚠️ Alamat pengiriman harus diisi." };
+      return fail("order-address", "Alamat pengiriman harus diisi.");
     return { valid: true, message: "" };
   }
 
