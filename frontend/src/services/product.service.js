@@ -39,7 +39,8 @@ const ProductService = (() => {
         !q ||
         p.name.toLowerCase().includes(q) ||
         p.desc.toLowerCase().includes(q) ||
-        p.brand.toLowerCase().includes(q);
+        p.brand.toLowerCase().includes(q) ||
+        Catalog.brand(p.brand).label.toLowerCase().includes(q);
 
       return (
         typeMatch && categoryMatch && brandMatch && priceMatch && searchMatch

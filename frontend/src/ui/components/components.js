@@ -40,7 +40,8 @@ const Components = (() => {
 
   function _brandTag(product) {
     const brand = ProductService.getBrandMeta(product);
-    if (!brand.color || product.brand === "lainnya") return "";
+    if (!/^#[0-9a-f]{6}$/i.test(brand.color || "") || product.brand === "lainnya")
+      return "";
     return `<span class="product-card__brand"
       style="color:${brand.color};background:${brand.color}18">${esc(brand.label)}</span>`;
   }
