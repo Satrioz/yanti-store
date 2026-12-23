@@ -100,13 +100,14 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	static, _ := fs.Sub(staticFS, "static")
 	mux.Handle("GET /admin/static/", http.StripPrefix("/admin/static/", http.FileServerFS(static)))
 
-	mux.HandleFunc("GET /admin/login", h.loginPage)
-	mux.HandleFunc("POST /admin/login", h.login)
+	mux.HandleFunc("GET /admin/login", noStore(h.loginPage))
+	mux.HandleFunc("POST /admin/login", noStore(h.login))
 	mux.HandleFunc("POST /admin/logout", h.authed(h.logout))
 
-	mux.HandleFunc("GET /admin", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/admin/", http.StatusMovedPermanently)
-	})
+	// Temporary redirect: a cached 301 would outlive changes to these routes.
+	mux.HandleFunc("GET /admin", noStore(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/admin/", http.StatusFound)
+	}))
 	mux.HandleFunc("GET /admin/{$}", h.authed(h.dashboard))
 
 	mux.HandleFunc("GET /admin/orders", h.authed(h.orderList))
@@ -131,6 +132,15 @@ func (h *Handler) Register(mux *http.ServeMux) {
 // ── Auth middleware ───────────────────────────────────────────────────────
 
 type ctxKey struct{}
+
+// noStore keeps browsers from caching admin pages, so a stale copy is never
+// shown in place of the login page.
+func noStore(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		next(w, r)
+	}
+}
 
 func sessionFrom(r *http.Request) *repository.Session {
 	s, _ := r.Context().Value(ctxKey{}).(*repository.Session)
