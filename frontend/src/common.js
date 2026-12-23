@@ -143,11 +143,16 @@ function _importSharedWishlist() {
     UIUtils.showToast("Produk di link ini sudah tidak dijual.");
     return;
   }
-  UIUtils.showToast(
+  const soldOut = ids.filter((id) => ProductService.getById(id)?.stock === 0).length;
+  const gone = ids.length - valid; // diarsipkan / dihapus admin
+  const notes = [];
+  if (soldOut) notes.push(`${soldOut} sedang habis`);
+  if (gone) notes.push(`${gone} sudah tidak dijual`);
+  const head =
     added > 0
       ? `❤️ ${added} produk ditambahkan ke wishlist`
-      : "❤️ Produk di link ini sudah ada di wishlist",
-  );
+      : "❤️ Produk di link ini sudah ada di wishlist";
+  UIUtils.showToast(notes.length ? `${head} (${notes.join(", ")})` : head);
   WishlistView.open();
 }
 

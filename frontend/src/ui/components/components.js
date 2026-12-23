@@ -289,15 +289,24 @@ const Components = (() => {
   }
 
   function wishlistItem(product) {
+    const soldOut = product.stock === 0;
+    // Stok habis: tetap disimpan, tombolnya jadi "Tanya stok" ke WA toko.
+    const action = soldOut
+      ? `<a class="btn-ask-stock" target="_blank" rel="noopener"
+          href="${esc(StoreService.waLink(`Halo ${StoreService.get().name}, apakah ${product.name} akan ada stok lagi?`))}"
+          >💬 Tanya stok</a>`
+      : `<button class="btn-add-cart" style="font-size:.78rem;padding:7px 12px"
+          onclick="WishlistView.moveToCart(${product.id})">+ Keranjang</button>`;
     return `
-      <div class="wishlist-item">
+      <div class="wishlist-item ${soldOut ? "wishlist-item--soldout" : ""}">
         <div class="wishlist-item__img">${_media(product)}</div>
         <div class="wishlist-item__info">
           <p class="wishlist-item__name">${esc(product.name)}</p>
-          <p class="wishlist-item__price">${formatRp(product.price)}</p>
+          <p class="wishlist-item__price">${formatRp(product.price)}${
+            soldOut ? ` <span class="wishlist-item__soldout">Stok habis</span>` : ""
+          }</p>
           <div class="wishlist-item__actions">
-            <button class="btn-add-cart" style="font-size:.78rem;padding:7px 12px"
-              onclick="WishlistView.moveToCart(${product.id})">+ Keranjang</button>
+            ${action}
             <button class="wishlist-item__remove" aria-label="Hapus dari wishlist"
               onclick="WishlistView.remove(${product.id})">✕</button>
           </div>

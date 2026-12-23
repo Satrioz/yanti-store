@@ -317,6 +317,7 @@ const ProductModalView = (() => {
     }
     const label = variantLabel(v);
     UIUtils.showToast(`${p.emoji} ${p.name}${label ? ` (${label})` : ""} ditambahkan!`);
+    WishlistView.addedToCart(productId);
     close();
   }
 
@@ -728,7 +729,9 @@ const WishlistView = (() => {
     const products = WishlistService.getProducts();
     if (products.length === 0) return;
     const store = StoreService.get()?.name || "Yanti Store";
-    const lines = products.map((p) => `• ${p.name} — ${formatRp(p.price)}`);
+    const lines = products.map(
+      (p) => `• ${p.name} — ${formatRp(p.price)}${p.stock === 0 ? " (stok habis)" : ""}`,
+    );
     const text =
       `❤️ Wishlist ${store}\n${lines.join("\n")}\n\n` +
       `Buka lagi daftar ini: ${WishlistService.shareUrl()}`;
@@ -798,11 +801,21 @@ const WishlistView = (() => {
     UIUtils.showToast("🤍 Dihapus dari wishlist");
   }
 
+  // Produk yang sedang dipindah dari wishlist: baru dihapus dari wishlist
+  // setelah benar-benar masuk keranjang (bukan saat modal dibuka).
+  let _moving = null;
+
   function moveToCart(productId) {
-    WishlistService.remove(productId);
+    _moving = productId;
     close();
     ProductModalView.open(productId);
     UIUtils.showToast("🛒 Pilih varian untuk produk ini");
+  }
+
+  /** Dipanggil ProductModalView setelah produk berhasil masuk keranjang. */
+  function addedToCart(productId) {
+    if (_moving === productId) WishlistService.remove(productId);
+    _moving = null;
   }
 
   return Object.freeze({
@@ -814,6 +827,7 @@ const WishlistView = (() => {
     toggle,
     remove,
     moveToCart,
+    addedToCart,
   });
 })();
 
