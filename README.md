@@ -42,7 +42,7 @@ instal aplikasi, dan bisa bayar di tempat (COD).
 
 ## ✨ Yang bisa dilakukan pembeli
 
-- 🔎 **Cari & saring produk**: Fashion atau Kosmetik, kategori, brand (Rabbani, Nibras, Wardah), dan harga.
+- 🔎 **Cari & saring produk**: Fashion atau Kosmetik, kategori, brand (Rabbani, Nibras, Wardah, dan lainnya), dan harga.
 - 👗 **Lihat stok per warna & ukuran**: varian yang habis dicoret, jadi tidak salah pesan.
 - 🛒 **Keranjang tersimpan di HP**: tidak hilang walau browser ditutup.
 - ❤️ **Wishlist**: simpan produk incaran. Tekan **Simpan ke WhatsApp** supaya daftarnya bisa
@@ -58,6 +58,8 @@ Semua dari HP, lewat panel admin:
 - 🧾 **Pesanan**: konfirmasi, kirim, selesai, atau batal, dengan tombol chat pelanggan.
   Pesanan yang tidak dikonfirmasi dalam 24 jam **batal otomatis** dan stoknya kembali.
 - 👗 **Produk**: tambah dan ubah produk, unggah foto, atur stok tiap warna & ukuran.
+- 🏷️ **Brand & Kategori**: brand baru cukup diketik saat menambah produk. Nama, warna label,
+  dan kategori bisa dirapikan di satu halaman.
 - ⚙️ **Pengaturan**: nomor WA toko, alamat, jam buka, Google Maps, info rekening, zona ongkir.
 
 ## 🔒 Privasi & keamanan

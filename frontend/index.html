@@ -59,8 +59,10 @@
             Fashion & Beauty<br /><span>Terbaik Untukmu</span>
           </h1>
           <p class="hero__desc">
-            Koleksi muslim fashion Rabbani & Nibras, plus kosmetik halal Wardah
-            pilihan. Semua tersedia di Yanti Store, Lampung.
+            Koleksi muslim fashion
+            <span data-brands="fashion" data-join="and">Rabbani & Nibras</span>,
+            plus kosmetik halal
+            <span data-brands="beauty" data-join="and">Wardah</span> pilihan. Semua tersedia di Yanti Store, Lampung.
           </p>
           <div class="hero__actions">
             <a href="shop.html" class="btn-primary">Belanja Sekarang</a>
@@ -82,7 +84,7 @@
             <div class="hero__card">
               <span class="hero__card-emoji">🏷️</span>
               <p class="hero__card-name">Brand Pilihan</p>
-              <p class="hero__card-count">Rabbani · Nibras · Wardah</p>
+              <p class="hero__card-count" data-brands="semua">Rabbani · Nibras · Wardah</p>
             </div>
             <div class="hero__card">
               <span class="hero__card-emoji">🔥</span>
@@ -101,7 +103,7 @@
           <div class="featured-section__title-group">
             <h2 class="featured-section__title">👗 Muslim Fashion</h2>
             <span class="featured-section__tag featured-section__tag--fashion"
-              >Rabbani · Nibras</span
+              data-brands="fashion">Rabbani · Nibras</span
             >
           </div>
           <a href="shop.html?type=fashion" class="featured-section__see-all"
@@ -121,7 +123,7 @@
           <div class="featured-section__title-group">
             <h2 class="featured-section__title">💄 Kosmetik Halal</h2>
             <span class="featured-section__tag featured-section__tag--beauty"
-              >Wardah</span
+              data-brands="beauty">Wardah</span
             >
           </div>
           <a href="shop.html?type=beauty" class="featured-section__see-all"
@@ -138,9 +140,10 @@
         <div class="section-divider"></div>
         <h2 class="about-section__title">Tentang Kami</h2>
         <p class="about-section__text">
-          Yanti Store berlokasi di Lampung. Kami menghadirkan koleksi
-          <strong>Rabbani</strong> dan <strong>Nibras</strong> untuk fashion
-          muslim, serta <strong>Wardah</strong> untuk kosmetik halal pilihan.
+          Yanti Store berlokasi di Lampung. Kami menghadirkan fashion muslim
+          <strong data-brands="fashion" data-join="and">Rabbani dan Nibras</strong>,
+          serta kosmetik halal
+          <strong data-brands="beauty" data-join="and">Wardah</strong> pilihan.
           Berbelanja mudah, langsung pesan via WhatsApp, dan kami antar ke
           rumahmu.
         </p>
@@ -160,7 +163,7 @@
             <p class="stat__label">Produk Pilihan</p>
           </div>
           <div>
-            <p class="stat__number">3</p>
+            <p class="stat__number" id="stat-brands">3</p>
             <p class="stat__label">Brand Pilihan</p>
           </div>
           <div>

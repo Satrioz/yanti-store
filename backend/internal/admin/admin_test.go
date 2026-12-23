@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -26,6 +27,7 @@ type env struct {
 	client   *http.Client
 	products service.ProductService
 	orders   service.OrderService
+	catalog  service.CatalogService
 }
 
 func newEnv(t *testing.T) *env {
@@ -44,12 +46,14 @@ func newEnv(t *testing.T) *env {
 	if _, err := auth.EnsureAdmin("admin", "rahasia123"); err != nil {
 		t.Fatal(err)
 	}
+	cat := service.NewCatalogService(repository.NewCatalogRepository(conn))
 	e := &env{
-		products: service.NewProductService(pr),
+		products: service.NewProductService(pr, cat),
+		catalog:  cat,
 		orders:   service.NewOrderService(repository.NewOrderRepository(conn), pr, sr),
 	}
 	mux := http.NewServeMux()
-	New(Config{Auth: auth, Products: e.products, Orders: e.orders, Store: service.NewStoreService(sr),
+	New(Config{Auth: auth, Products: e.products, Orders: e.orders, Store: service.NewStoreService(sr, cat), Catalog: cat,
 		Images: service.NewImageService(filepath.Join(dir, "uploads"), "/uploads")}).Register(mux)
 	e.srv = httptest.NewServer(mux)
 	t.Cleanup(e.srv.Close)
@@ -99,7 +103,7 @@ func (e *env) login(t *testing.T) string {
 
 func TestRequiresLogin(t *testing.T) {
 	e := newEnv(t)
-	for _, p := range []string{"/admin/", "/admin/orders", "/admin/products/1", "/admin/settings"} {
+	for _, p := range []string{"/admin/", "/admin/orders", "/admin/products/1", "/admin/settings", "/admin/catalog"} {
 		res, _ := e.get(t, p)
 		if res.StatusCode != http.StatusSeeOther || !strings.HasPrefix(res.Header.Get("Location"), "/admin/login") {
 			t.Errorf("%s: status %d location %q", p, res.StatusCode, res.Header.Get("Location"))
@@ -235,5 +239,62 @@ func TestSafeNext(t *testing.T) {
 		if got := safeNext(in); got != want {
 			t.Errorf("safeNext(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestCatalogPage(t *testing.T) {
+	e := newEnv(t)
+	if res := e.post(t, "/admin/brands", url.Values{"name": {"Zoya"}}); res.StatusCode != http.StatusUnauthorized {
+		t.Errorf("add brand without session: %d", res.StatusCode)
+	}
+	csrf := e.login(t)
+	if res := e.post(t, "/admin/brands", url.Values{"csrf": {"wrong"}, "name": {"Zoya"}}); res.StatusCode != http.StatusForbidden {
+		t.Errorf("add brand bad csrf: %d", res.StatusCode)
+	}
+
+	res := e.post(t, "/admin/brands", url.Values{"csrf": {csrf}, "name": {"Zoya <i>"}})
+	// The fragment stays after the flash query, so the message shows.
+	if loc := res.Header.Get("Location"); loc != "/admin/catalog?ok=brand#brand" {
+		t.Errorf("location %q", loc)
+	}
+	res = e.post(t, "/admin/brands", url.Values{"csrf": {csrf}, "name": {"zoya <i>"}})
+	if loc := res.Header.Get("Location"); !strings.Contains(loc, "err=") || !strings.HasSuffix(loc, "#brand") {
+		t.Errorf("duplicate brand location %q", loc)
+	}
+
+	_, page := e.get(t, "/admin/catalog?ok=brand")
+	if strings.Contains(page, "Zoya <i>") || !strings.Contains(page, "Zoya &lt;i&gt;") {
+		t.Error("brand name not escaped on catalog page")
+	}
+	if !strings.Contains(page, "Brand diperbarui") {
+		t.Error("flash missing")
+	}
+
+	brands, _ := e.catalog.Brands(true)
+	var id int
+	for _, b := range brands {
+		if b.Slug == "zoya-i" {
+			id = b.ID
+		}
+	}
+	if id == 0 {
+		t.Fatal("brand not created")
+	}
+	// Unchecked "Tampil di toko" hides it.
+	e.post(t, "/admin/brands/"+strconv.Itoa(id), url.Values{"csrf": {csrf}, "name": {"Zoya"}, "color": {"#be123c"}})
+	visible, _ := e.catalog.Brands(false)
+	for _, b := range visible {
+		if b.ID == id {
+			t.Error("brand not hidden")
+		}
+	}
+	e.post(t, "/admin/brands/"+strconv.Itoa(id)+"/delete", url.Values{"csrf": {csrf}})
+	if all, _ := e.catalog.Brands(true); len(all) != len(brands)-1 {
+		t.Error("brand not deleted")
+	}
+
+	e.post(t, "/admin/categories", url.Values{"csrf": {csrf}, "name": {"Lip Tint"}, "emoji": {"💋"}, "type": {"beauty"}})
+	if c, err := e.catalog.Category("lip-tint"); err != nil || c.Type != "beauty" {
+		t.Errorf("category = %+v, %v", c, err)
 	}
 }

@@ -54,16 +54,49 @@ func (p *Product) SumStock() {
 	}
 }
 
-// Product types, categories and brands accepted by the admin form.
+// Product types and badges accepted by the admin form. Brands and categories
+// live in the database (see Brand, Category) and are managed in the admin.
 var (
 	ProductTypes = []Option{{"fashion", "Fashion"}, {"beauty", "Kosmetik"}}
-	Categories   = []Option{
-		{"wanita", "Wanita"}, {"pria", "Pria"}, {"anak", "Anak-anak"},
-		{"makeup", "Makeup"}, {"skincare", "Skincare"}, {"perawatan", "Perawatan"},
-	}
-	Brands = []Option{{"rabbani", "Rabbani"}, {"nibras", "Nibras"}, {"wardah", "Wardah"}, {"lainnya", "Lainnya"}}
-	Badges = []Option{{"", "Tanpa label"}, {"Terlaris", "Terlaris"}, {"Baru", "Baru"}, {"Promo", "Promo"}}
+	Badges       = []Option{{"", "Tanpa label"}, {"Terlaris", "Terlaris"}, {"Baru", "Baru"}, {"Promo", "Promo"}}
 )
+
+// Brand is a product brand. Slug is what products store and never changes;
+// Name can be edited. Hidden brands keep their products but disappear from
+// the shop filters and the admin suggestions.
+type Brand struct {
+	ID       int    `json:"-"`
+	Slug     string `json:"slug"`
+	Name     string `json:"name"`
+	Color    string `json:"color"`
+	Active   bool   `json:"-"`
+	Products int    `json:"-"` // number of products (any status) using it
+}
+
+// Category belongs to one product type (fashion or beauty).
+type Category struct {
+	ID        int    `json:"-"`
+	Slug      string `json:"slug"`
+	Name      string `json:"name"`
+	Emoji     string `json:"emoji"`
+	Type      string `json:"type"`
+	SortOrder int    `json:"-"`
+	Active    bool   `json:"-"`
+	Products  int    `json:"-"`
+}
+
+// BrandColors are the label colours an admin can pick. Each has at least
+// 4.5:1 contrast both as text on white and behind white text.
+var BrandColors = []Option{
+	{"#1a5276", "Biru"}, {"#1e40af", "Biru tua"}, {"#0e7490", "Toska"},
+	{"#1a7a4a", "Hijau"}, {"#4d7c0f", "Zaitun"}, {"#6c3483", "Ungu"},
+	{"#a21caf", "Fuchsia"}, {"#be123c", "Merah"}, {"#9a3412", "Bata"},
+	{"#854d0e", "Cokelat"}, {"#7a5c7e", "Mauve"}, {"#334155", "Abu tua"},
+}
+
+// ReservedSlugs are used by the shop's own filters ("all", the promo pseudo
+// category) and can't be taken by a brand or category.
+var ReservedSlugs = map[string]bool{"semua": true, "promo": true}
 
 // Option is a value/label pair for select boxes.
 type Option struct {

@@ -121,9 +121,10 @@ func serve(cfg *config.Config, conn *sql.DB) error {
 	storeRepo := repository.NewStoreRepository(conn)
 	adminRepo := repository.NewAdminRepository(conn)
 
-	productService := service.NewProductService(productRepo)
+	catalogService := service.NewCatalogService(repository.NewCatalogRepository(conn))
+	productService := service.NewProductService(productRepo, catalogService)
 	orderService := service.NewOrderService(orderRepo, productRepo, storeRepo)
-	storeService := service.NewStoreService(storeRepo)
+	storeService := service.NewStoreService(storeRepo, catalogService)
 	authService := service.NewAuthService(adminRepo)
 	imageService := service.NewImageService(cfg.UploadDir(), "/uploads")
 
@@ -158,7 +159,7 @@ func serve(cfg *config.Config, conn *sql.DB) error {
 
 	admin.New(admin.Config{
 		Auth: authService, Products: productService, Orders: orderService, Store: storeService,
-		Images: imageService, SecureCookie: cfg.SecureCookies(), TrustProxy: cfg.TrustProxy,
+		Catalog: catalogService, Images: imageService, SecureCookie: cfg.SecureCookies(), TrustProxy: cfg.TrustProxy,
 	}).Register(mux)
 
 	mux.HandleFunc("GET /produk/{id}", webHandler.ProductPage)

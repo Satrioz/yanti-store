@@ -20,10 +20,8 @@ const FilterView = (() => {
   }
 
   function _renderLabel() {
-    const catLabel =
-      CATEGORIES.find((c) => c.id === _filter.category)?.label ?? "Semua";
-    const brandLabel =
-      BRANDS.find((b) => b.id === _filter.brand)?.label ?? "Semua Brand";
+    const catLabel = Catalog.category(_filter.category).label;
+    const brandLabel = Catalog.brand(_filter.brand).label;
     let text = "Semua produk";
     if (_filter.category !== "semua" && _filter.brand !== "semua")
       text = `${brandLabel} · ${catLabel}`;
@@ -840,6 +838,39 @@ const HeroView = (() => {
     UIUtils.setText("hero-count-beauty", `${counts.beauty} Produk`);
     UIUtils.setText("hero-count-promo", `${counts.promo} Promo`);
     UIUtils.setText("stat-total", String(counts.fashion + counts.beauty));
+    _renderBrandNames();
+  }
+
+  /** Nama brand yang dijual per jenis (tanpa "Lainnya"). */
+  function _brandNames(type) {
+    const products = ProductService.getAll().filter(
+      (p) => type === "semua" || p.type === type,
+    );
+    return Catalog.brands(products)
+      .filter((b) => b.id !== "lainnya")
+      .map((b) => b.label);
+  }
+
+  // [data-brands="fashion|beauty|semua"]: "A · B · C", atau dengan
+  // data-join="and" untuk kalimat: "A, B dan C". Paling banyak 3 nama.
+  function _renderBrandNames() {
+    document.querySelectorAll("[data-brands]").forEach((el) => {
+      const names = _brandNames(el.dataset.brands);
+      const shown = names.slice(0, 3);
+      const more = names.length > shown.length;
+      let text;
+      if (el.dataset.join === "and") {
+        if (!names.length) text = "berbagai brand";
+        else if (more) text = `${shown.join(", ")}, dan lainnya`;
+        else if (shown.length === 1) text = shown[0];
+        else text = `${shown.slice(0, -1).join(", ")} dan ${shown.at(-1)}`;
+      } else {
+        text = shown.join(" · ") + (more ? " · dll" : "");
+        el.hidden = !names.length;
+      }
+      el.textContent = text;
+    });
+    UIUtils.setText("stat-brands", String(_brandNames("semua").length));
   }
   return Object.freeze({ render });
 })();

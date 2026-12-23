@@ -118,3 +118,45 @@
 
   updateTotal();
 })();
+
+// ── Form produk: kategori ikut jenis, petunjuk brand baru ───────────────────
+(function () {
+  var type = document.getElementById("type-select");
+  var cat = document.getElementById("category-select");
+  if (type && cat) {
+    var syncCategories = function () {
+      var groups = cat.querySelectorAll("optgroup");
+      var firstMatch = null;
+      groups.forEach(function (g) {
+        var match = g.getAttribute("data-type") === type.value;
+        g.disabled = !match;
+        g.hidden = !match;
+        if (match && !firstMatch) firstMatch = g.querySelector("option");
+      });
+      var selected = cat.options[cat.selectedIndex];
+      if (!selected || selected.parentNode.disabled) {
+        if (firstMatch) firstMatch.selected = true;
+      }
+    };
+    type.addEventListener("change", syncCategories);
+    syncCategories();
+  }
+
+  var brand = document.getElementById("brand-input");
+  var hint = document.getElementById("brand-hint");
+  var list = document.getElementById("brand-list");
+  if (brand && hint && list) {
+    var original = hint.textContent;
+    var known = Array.prototype.map.call(list.options, function (o) {
+      return o.value.trim().toLowerCase();
+    });
+    var syncHint = function () {
+      var v = brand.value.replace(/\s+/g, " ").trim();
+      var isNew = v !== "" && known.indexOf(v.toLowerCase()) === -1;
+      hint.textContent = isNew ? hint.getAttribute("data-new").replace("%s", v) : original;
+      hint.classList.toggle("is-new", isNew);
+    };
+    brand.addEventListener("input", syncHint);
+    syncHint();
+  }
+})();

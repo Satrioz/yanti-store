@@ -40,13 +40,14 @@ func TestProductSave_CreateEditVariants(t *testing.T) {
 
 func TestProductSave_Validation(t *testing.T) {
 	cases := map[string]func(*domain.Product){
-		"no name":           func(p *domain.Product) { p.Name = " " },
-		"zero price":        func(p *domain.Product) { p.Price = 0 },
-		"bad category":      func(p *domain.Product) { p.Category = "mobil" },
-		"bad brand":         func(p *domain.Product) { p.Brand = "x" },
-		"no variants":       func(p *domain.Product) { p.Variants = nil },
-		"negative stock":    func(p *domain.Product) { p.Variants[0].Stock = -1 },
-		"duplicate variant": func(p *domain.Product) { p.Variants[1].Size = " m " },
+		"no name":                func(p *domain.Product) { p.Name = " " },
+		"zero price":             func(p *domain.Product) { p.Price = 0 },
+		"bad category":           func(p *domain.Product) { p.Category = "mobil" },
+		"no brand":               func(p *domain.Product) { p.Brand = "  " },
+		"category of other type": func(p *domain.Product) { p.Category = "makeup" },
+		"no variants":            func(p *domain.Product) { p.Variants = nil },
+		"negative stock":         func(p *domain.Product) { p.Variants[0].Stock = -1 },
+		"duplicate variant":      func(p *domain.Product) { p.Variants[1].Size = " m " },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {

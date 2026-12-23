@@ -39,6 +39,7 @@ type Handler struct {
 	products   service.ProductService
 	orders     service.OrderService
 	store      service.StoreService
+	catalog    service.CatalogService
 	images     *service.ImageService
 	secure     bool // Secure cookie flag (HTTPS)
 	trustProxy bool
@@ -51,6 +52,7 @@ type Config struct {
 	Products     service.ProductService
 	Orders       service.OrderService
 	Store        service.StoreService
+	Catalog      service.CatalogService
 	Images       *service.ImageService
 	SecureCookie bool
 	TrustProxy   bool
@@ -59,7 +61,7 @@ type Config struct {
 // New creates the admin handler and parses its templates.
 func New(c Config) *Handler {
 	h := &Handler{
-		auth: c.Auth, products: c.Products, orders: c.Orders, store: c.Store,
+		auth: c.Auth, products: c.Products, orders: c.Orders, store: c.Store, catalog: c.Catalog,
 		images: c.Images, secure: c.SecureCookie, trustProxy: c.TrustProxy,
 		pages: map[string]*template.Template{},
 	}
@@ -121,6 +123,14 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /admin/products/{id}", h.authed(h.productSave))
 	mux.HandleFunc("POST /admin/products/{id}/archive", h.authed(h.productArchive(false)))
 	mux.HandleFunc("POST /admin/products/{id}/restore", h.authed(h.productArchive(true)))
+
+	mux.HandleFunc("GET /admin/catalog", h.authed(h.catalogPage))
+	mux.HandleFunc("POST /admin/brands", h.authed(h.brandAdd))
+	mux.HandleFunc("POST /admin/brands/{id}", h.authed(h.brandUpdate))
+	mux.HandleFunc("POST /admin/brands/{id}/delete", h.authed(h.brandDelete))
+	mux.HandleFunc("POST /admin/categories", h.authed(h.categoryAdd))
+	mux.HandleFunc("POST /admin/categories/{id}", h.authed(h.categoryUpdate))
+	mux.HandleFunc("POST /admin/categories/{id}/delete", h.authed(h.categoryDelete))
 
 	mux.HandleFunc("GET /admin/settings", h.authed(h.settingsPage))
 	mux.HandleFunc("POST /admin/settings", h.authed(h.settingsSave))
@@ -222,6 +232,8 @@ var flashText = map[string]string{
 	"restored": "✅ Produk ditampilkan lagi di toko.",
 	"status":   "✅ Status pesanan diperbarui.",
 	"zone":     "✅ Zona pengiriman diperbarui.",
+	"brand":    "✅ Brand diperbarui.",
+	"category": "✅ Kategori diperbarui.",
 	"password": "✅ Password diganti. Perangkat lain sudah dikeluarkan.",
 }
 
@@ -276,8 +288,14 @@ func back(w http.ResponseWriter, r *http.Request, path string, err error, okKey 
 	} else if okKey != "" {
 		q.Set("ok", okKey)
 	}
+	// The query must come before a #fragment, or the browser treats it as
+	// part of the fragment and the message never shows.
+	path, frag, _ := strings.Cut(path, "#")
 	if len(q) > 0 {
 		path += "?" + q.Encode()
+	}
+	if frag != "" {
+		path += "#" + frag
 	}
 	http.Redirect(w, r, path, http.StatusSeeOther)
 }

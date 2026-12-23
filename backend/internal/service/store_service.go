@@ -12,7 +12,9 @@ import (
 // StoreInfo is what the shop needs to know about the store.
 type StoreInfo struct {
 	domain.StoreSettings
-	Zones []domain.ShippingZone `json:"zones"`
+	Zones      []domain.ShippingZone `json:"zones"`
+	Brands     []domain.Brand        `json:"brands"`     // visible brands
+	Categories []domain.Category     `json:"categories"` // visible categories
 }
 
 // StoreService manages the store profile and shipping zones.
@@ -23,11 +25,14 @@ type StoreService interface {
 	DeleteZone(id int) error
 }
 
-type storeService struct{ repo repository.StoreRepository }
+type storeService struct {
+	repo    repository.StoreRepository
+	catalog CatalogService
+}
 
 // NewStoreService creates a StoreService.
-func NewStoreService(repo repository.StoreRepository) StoreService {
-	return &storeService{repo: repo}
+func NewStoreService(repo repository.StoreRepository, catalog CatalogService) StoreService {
+	return &storeService{repo: repo, catalog: catalog}
 }
 
 func (s *storeService) Info() (*StoreInfo, error) {
@@ -39,7 +44,15 @@ func (s *storeService) Info() (*StoreInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &StoreInfo{StoreSettings: *settings, Zones: zones}, nil
+	brands, err := s.catalog.Brands(false)
+	if err != nil {
+		return nil, err
+	}
+	cats, err := s.catalog.Categories(false)
+	if err != nil {
+		return nil, err
+	}
+	return &StoreInfo{StoreSettings: *settings, Zones: zones, Brands: brands, Categories: cats}, nil
 }
 
 // NormalizeWA turns 08xx / +62 8xx / 62-8xx into 628xx.

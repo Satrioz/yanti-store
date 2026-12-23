@@ -239,3 +239,50 @@ textarea { resize: vertical; }
   .stats .stat { margin-bottom: 0; padding: 14px; }
   .stat__value { font-size: 1.35rem; }
 }
+
+/* Brand & kategori */
+.page-head__actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.cat-list { list-style: none; margin: 8px 0 16px; padding: 0; }
+.cat-list > li { border-bottom: 1px solid var(--line); }
+.cat-item > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 52px; padding: 6px 2px; cursor: pointer; list-style: none;
+}
+.cat-item > summary::-webkit-details-marker { display: none; }
+.cat-item > summary::after { content: "›"; color: var(--muted); font-size: 1.3rem; transition: transform .15s; }
+.cat-item[open] > summary::after { transform: rotate(90deg); }
+.cat-item > summary .muted { margin-left: auto; }
+.cat-item--hidden > summary .brand-chip,
+.cat-item--hidden > summary .cat-name { opacity: .5; }
+.cat-item__form { padding: 4px 0 12px; }
+.cat-item > form:last-child { padding-bottom: 14px; }
+.cat-item > p { margin: 0 0 14px; }
+.cat-group { font-size: .95rem; margin: 18px 0 0; color: var(--mid); }
+.cat-name { font-weight: 600; }
+
+.brand-chip {
+  display: inline-block; padding: 3px 12px; border-radius: 999px;
+  border: 1.5px solid var(--c); color: var(--c); font-weight: 700; font-size: .9rem;
+}
+
+.swatches { border: 0; padding: 0; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 6px; }
+.swatches legend { font-size: .85rem; font-weight: 600; color: var(--mid); margin-bottom: 6px; padding: 0; }
+.swatch {
+  position: relative; width: 44px; height: 44px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.swatch::before {
+  content: ""; width: 30px; height: 30px; border-radius: 50%; background: var(--c);
+  box-shadow: 0 0 0 2px var(--white), 0 0 0 3px transparent;
+}
+.swatch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.swatch:has(input:checked)::before { box-shadow: 0 0 0 3px var(--white), 0 0 0 5px var(--c); }
+.swatch:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 1px; }
+
+/* Form produk: petunjuk brand baru */
+#brand-hint.is-new { color: var(--accent); font-weight: 600; }
+
+/* Add-category row: emoji small, name takes the rest; type + button wrap below on phones. */
+.cat-add__emoji { flex: 0 0 72px; min-width: 0; }
+.cat-add__name { flex: 1 1 160px; min-width: 0; }
+.cat-add__type { flex: 1 1 120px; min-width: 0; }

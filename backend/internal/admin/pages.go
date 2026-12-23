@@ -120,14 +120,15 @@ func (h *Handler) productList(w http.ResponseWriter, r *http.Request) {
 }
 
 type productForm struct {
-	Product  *domain.Product
-	IsNew    bool
-	Types    []domain.Option
-	Cats     []domain.Option
-	Brands   []domain.Option
-	Badges   []domain.Option
-	Presets  map[string]string
-	MaxPhoto int
+	Product   *domain.Product
+	IsNew     bool
+	Types     []domain.Option
+	Cats      []domain.Category // visible ones, plus the product's own
+	Brands    []domain.Brand    // visible ones, for suggestions
+	BrandName string            // what goes in the brand box
+	Badges    []domain.Option
+	Presets   map[string]string
+	MaxPhoto  int
 }
 
 func (h *Handler) renderProductForm(w http.ResponseWriter, r *http.Request, p *domain.Product, isNew bool, errMsg string) {
@@ -138,12 +139,41 @@ func (h *Handler) renderProductForm(w http.ResponseWriter, r *http.Request, p *d
 	if len(p.Variants) == 0 {
 		p.Variants = []domain.Variant{{}}
 	}
+	cats, err := h.catalog.Categories(true)
+	if err != nil {
+		h.serverError(w, err)
+		return
+	}
+	visibleCats := cats[:0:0]
+	for _, c := range cats {
+		if c.Active || c.Slug == p.Category {
+			visibleCats = append(visibleCats, c)
+		}
+	}
+	brands, err := h.catalog.Brands(true)
+	if err != nil {
+		h.serverError(w, err)
+		return
+	}
+	// p.Brand is a slug for saved products, or whatever was typed when the
+	// form comes back with an error.
+	brandName := p.Brand
+	var visibleBrands []domain.Brand
+	for _, b := range brands {
+		if b.Slug == p.Brand {
+			brandName = b.Name
+		}
+		if b.Active {
+			visibleBrands = append(visibleBrands, b)
+		}
+	}
 	if errMsg != "" {
 		w.WriteHeader(http.StatusUnprocessableEntity)
 	}
 	h.render(w, r, "product", pageData{Title: title, Nav: "products", Error: errMsg, Data: productForm{
 		Product: p, IsNew: isNew,
-		Types: domain.ProductTypes, Cats: domain.Categories, Brands: domain.Brands, Badges: domain.Badges,
+		Types: domain.ProductTypes, Cats: visibleCats, Brands: visibleBrands, BrandName: brandName,
+		Badges: domain.Badges,
 		Presets: map[string]string{
 			"Baju (S–XXL)": strings.Join(repository.SizesClothing, ","),
 			"Anak":         strings.Join(repository.SizesChildren, ","),
@@ -345,4 +375,72 @@ func (h *Handler) passwordChange(w http.ResponseWriter, r *http.Request) {
 	}
 	// The current session was deleted too: log in again.
 	http.Redirect(w, r, "/admin/login?next=/admin/settings", http.StatusSeeOther)
+}
+
+// ── Brand & kategori ────────────────────────────────────────────────────────
+
+type catalogData struct {
+	Brands []domain.Brand
+	Groups []catalogGroup // categories per product type
+	Colors []domain.Option
+	Types  []domain.Option
+}
+
+type catalogGroup struct {
+	Label string
+	Cats  []domain.Category
+}
+
+func (h *Handler) catalogPage(w http.ResponseWriter, r *http.Request) {
+	brands, err := h.catalog.Brands(true)
+	if err != nil {
+		h.serverError(w, err)
+		return
+	}
+	cats, err := h.catalog.Categories(true)
+	if err != nil {
+		h.serverError(w, err)
+		return
+	}
+	d := catalogData{Brands: brands, Colors: domain.BrandColors, Types: domain.ProductTypes}
+	for _, t := range domain.ProductTypes {
+		g := catalogGroup{Label: t.Label}
+		for _, c := range cats {
+			if c.Type == t.Value {
+				g.Cats = append(g.Cats, c)
+			}
+		}
+		d.Groups = append(d.Groups, g)
+	}
+	h.render(w, r, "catalog", pageData{Title: "Brand & Kategori", Nav: "products", Data: d})
+}
+
+func (h *Handler) brandAdd(w http.ResponseWriter, r *http.Request) {
+	_, err := h.catalog.AddBrand(r.PostFormValue("name"))
+	back(w, r, "/admin/catalog#brand", err, "brand")
+}
+
+func (h *Handler) brandUpdate(w http.ResponseWriter, r *http.Request) {
+	err := h.catalog.UpdateBrand(pathInt(r, "id"), r.PostFormValue("name"),
+		r.PostFormValue("color"), r.PostFormValue("active") == "1")
+	back(w, r, "/admin/catalog#brand", err, "brand")
+}
+
+func (h *Handler) brandDelete(w http.ResponseWriter, r *http.Request) {
+	back(w, r, "/admin/catalog#brand", h.catalog.DeleteBrand(pathInt(r, "id")), "brand")
+}
+
+func (h *Handler) categoryAdd(w http.ResponseWriter, r *http.Request) {
+	_, err := h.catalog.AddCategory(r.PostFormValue("name"), r.PostFormValue("emoji"), r.PostFormValue("type"))
+	back(w, r, "/admin/catalog#kategori", err, "category")
+}
+
+func (h *Handler) categoryUpdate(w http.ResponseWriter, r *http.Request) {
+	err := h.catalog.UpdateCategory(pathInt(r, "id"), r.PostFormValue("name"),
+		r.PostFormValue("emoji"), r.PostFormValue("active") == "1")
+	back(w, r, "/admin/catalog#kategori", err, "category")
+}
+
+func (h *Handler) categoryDelete(w http.ResponseWriter, r *http.Request) {
+	back(w, r, "/admin/catalog#kategori", h.catalog.DeleteCategory(pathInt(r, "id")), "category")
 }

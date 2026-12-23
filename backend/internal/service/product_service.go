@@ -32,12 +32,14 @@ type ProductService interface {
 }
 
 type productService struct {
-	repo repository.ProductRepository
+	repo    repository.ProductRepository
+	catalog CatalogService
 }
 
-// NewProductService creates a ProductService wired to the given repository.
-func NewProductService(repo repository.ProductRepository) ProductService {
-	return &productService{repo: repo}
+// NewProductService creates a ProductService. Brands and categories are
+// checked (and new brands created) through catalog.
+func NewProductService(repo repository.ProductRepository, catalog CatalogService) ProductService {
+	return &productService{repo: repo, catalog: catalog}
 }
 
 func (s *productService) GetAll() ([]domain.Product, error) {
@@ -66,7 +68,9 @@ func (s *productService) Get(id int) (*domain.Product, error) {
 	return s.repo.FindByID(id)
 }
 
-// Save validates and stores a product from the admin form.
+// Save validates and stores a product from the admin form. p.Brand may be a
+// brand name typed by the admin: it is matched to an existing brand or a new
+// one is created, but only once everything else is valid.
 func (s *productService) Save(p *domain.Product) (int, error) {
 	p.Name = strings.TrimSpace(p.Name)
 	p.Desc = strings.TrimSpace(p.Desc)
@@ -83,10 +87,6 @@ func (s *productService) Save(p *domain.Product) (int, error) {
 		return 0, invalid("emoji maksimal 1 emoji")
 	case !domain.ValidOption(domain.ProductTypes, p.Type):
 		return 0, invalid("jenis produk tidak dikenal")
-	case !domain.ValidOption(domain.Categories, p.Category):
-		return 0, invalid("kategori tidak dikenal")
-	case !domain.ValidOption(domain.Brands, p.Brand):
-		return 0, invalid("brand tidak dikenal")
 	case !domain.ValidOption(domain.Badges, p.Badge):
 		return 0, invalid("label tidak dikenal")
 	case p.Price <= 0 || p.Price > maxPrice:
@@ -121,7 +121,27 @@ func (s *productService) Save(p *domain.Product) (int, error) {
 		}
 		seen[key] = true
 	}
+
+	cat, err := s.catalog.Category(p.Category)
+	if err != nil {
+		return 0, err
+	}
+	if cat.Type != p.Type {
+		return 0, invalid("kategori %s bukan untuk %s", cat.Name, typeLabel(p.Type))
+	}
+	if p.Brand, err = s.catalog.ResolveBrand(p.Brand); err != nil {
+		return 0, err
+	}
 	return s.repo.Save(p)
+}
+
+func typeLabel(t string) string {
+	for _, o := range domain.ProductTypes {
+		if o.Value == t {
+			return o.Label
+		}
+	}
+	return t
 }
 
 func (s *productService) SetActive(id int, active bool) error { return s.repo.SetActive(id, active) }

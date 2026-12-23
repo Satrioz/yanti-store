@@ -32,7 +32,8 @@ func newTestServer(t *testing.T) *httptest.Server {
 	os.WriteFile(filepath.Join(front, ".env"), []byte("SECRET=1"), 0o644)
 
 	pr, sr := repository.NewProductRepository(conn), repository.NewStoreRepository(conn)
-	ps, ss := service.NewProductService(pr), service.NewStoreService(sr)
+	cat := service.NewCatalogService(repository.NewCatalogRepository(conn))
+	ps, ss := service.NewProductService(pr, cat), service.NewStoreService(sr, cat)
 	orderSvc := service.NewOrderService(repository.NewOrderRepository(conn), pr, sr)
 	web := NewWebHandler(front, filepath.Join(dir, "up"), "https://toko.test", ps, ss)
 

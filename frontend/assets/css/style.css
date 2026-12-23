@@ -524,40 +524,14 @@ button {
 .brand-pill {
   font-weight: 600;
 }
-.brand-pill--rabbani {
-  border-color: #1a5276;
-  color: #1a5276;
+/* Warna tiap brand diatur di admin, dikirim sebagai --brand. */
+.brand-pill[style*="--brand"] {
+  border-color: var(--brand);
+  color: var(--brand);
 }
-.brand-pill--rabbani.active,
-.brand-pill--rabbani:hover {
-  background: #1a5276;
-  color: #fff;
-}
-.brand-pill--nibras {
-  border-color: #6c3483;
-  color: #6c3483;
-}
-.brand-pill--nibras.active,
-.brand-pill--nibras:hover {
-  background: #6c3483;
-  color: #fff;
-}
-.brand-pill--wardah {
-  border-color: #1a7a4a;
-  color: #1a7a4a;
-}
-.brand-pill--wardah.active,
-.brand-pill--wardah:hover {
-  background: #1a7a4a;
-  color: #fff;
-}
-.brand-pill--lainnya {
-  border-color: var(--mid);
-  color: var(--mid);
-}
-.brand-pill--lainnya.active,
-.brand-pill--lainnya:hover {
-  background: var(--mid);
+.brand-pill[style*="--brand"].active,
+.brand-pill[style*="--brand"]:hover {
+  background: var(--brand);
   color: #fff;
 }
 

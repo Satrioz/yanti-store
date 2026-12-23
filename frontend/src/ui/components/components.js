@@ -20,8 +20,8 @@ const Components = (() => {
     return brnds
       .map(
         (b) => `
-      <button class="pill brand-pill brand-pill--${esc(b.id)} ${b.id === activeId ? "active" : ""}"
-        data-id="${esc(b.id)}"
+      <button class="pill brand-pill ${b.id === activeId ? "active" : ""}"
+        data-id="${esc(b.id)}"${/^#[0-9a-f]{6}$/i.test(b.color || "") ? ` style="--brand:${b.color}"` : ""}
         onclick="FilterView.setBrand(this.dataset.id, this)">${esc(b.label)}</button>
     `,
       )
@@ -426,12 +426,10 @@ const Components = (() => {
 
   function activeFilterTags(filter) {
     const tags = [];
-    const catLabel = CATEGORIES.find(
-      (c) => c.id === filter.category && c.id !== "semua",
-    )?.label;
-    const brandLabel = BRANDS.find(
-      (b) => b.id === filter.brand && b.id !== "semua",
-    )?.label;
+    const catLabel =
+      filter.category !== "semua" && Catalog.category(filter.category).label;
+    const brandLabel =
+      filter.brand !== "semua" && Catalog.brand(filter.brand).label;
     const isPriceFiltered =
       filter.priceMin > PRICE_RANGE.min || filter.priceMax < PRICE_RANGE.max;
 

@@ -16,6 +16,7 @@ type fixture struct {
 	orders   OrderService
 	products ProductService
 	store    StoreService
+	catalog  CatalogService
 }
 
 func newFixture(t *testing.T) fixture {
@@ -29,10 +30,12 @@ func newFixture(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 	pr, sr := repository.NewProductRepository(conn), repository.NewStoreRepository(conn)
+	cat := NewCatalogService(repository.NewCatalogRepository(conn))
 	return fixture{
 		orders:   NewOrderService(repository.NewOrderRepository(conn), pr, sr),
-		products: NewProductService(pr),
-		store:    NewStoreService(sr),
+		products: NewProductService(pr, cat),
+		store:    NewStoreService(sr, cat),
+		catalog:  cat,
 	}
 }
 

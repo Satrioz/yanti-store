@@ -118,7 +118,7 @@ yanti-store/
 | Method & path | Untuk |
 |---|---|
 | `GET /api/v1/products`, `GET /api/v1/products/{id}` | Katalog (produk yang diarsipkan tidak tampil) |
-| `GET /api/v1/store` | Info toko + zona ongkir |
+| `GET /api/v1/store` | Info toko, zona ongkir, brand & kategori yang tampil |
 | `POST /api/v1/orders` | Buat pesanan (maks. 10/jam per IP, body maks. 64 KiB) |
 | `GET /produk/{id}` | Halaman toko dengan tag OG untuk preview WhatsApp |
 | `GET /uploads/...` | Foto produk (cache immutable) |
@@ -147,6 +147,13 @@ Tidak ada endpoint publik untuk membaca pesanan; pesanan hanya terlihat di admin
   saat pesanan dibatalkan.
 - **Status pesanan:** `menunggu → dikonfirmasi → dikirim → selesai`, dan `batal` dari
   menunggu/dikonfirmasi. Transisi diatur di `domain/order.go`.
+- **Brand & kategori** ada di tabel `brands` dan `categories` (migrasi `0002`); produk
+  menyimpan slug-nya. Brand diketik bebas di form produk: `CatalogService.ResolveBrand`
+  mencocokkan nama atau slug tanpa peduli huruf besar/kecil, dan membuat brand baru bila
+  belum ada (warna diambil dari palet `domain.BrandColors`). Brand tidak punya jenis; ia
+  tampil di tab Fashion/Kosmetik sesuai produknya. Kategori terikat satu jenis dan jenisnya
+  tidak bisa diubah. Yang masih dipakai produk tidak bisa dihapus, hanya disembunyikan.
+  Slug `semua` dan `promo` dicadangkan untuk filter toko.
 - **Tugas latar** (`runJobs` di `main.go`): setiap 10 menit membatalkan pesanan `menunggu`
   yang lebih dari 24 jam; sekali sehari backup ke `data/backups/`.
 - **Admin:** password bcrypt; token sesi disimpan sebagai hash SHA-256, berlaku 7 hari;
@@ -164,6 +171,10 @@ Tidak ada endpoint publik untuk membaca pesanan; pesanan hanya terlihat di admin
   ...). Urutan `<script>` di `index.html` / `shop.html` penting.
 - **Penyimpanan di HP** (`localStorage`): keranjang `yanti_cart_v2`, wishlist `yanti_wishlist`,
   info toko `yanti_store_info`. Bila format datanya berubah, ganti nama key-nya.
+- **Brand & kategori** datang dari `/api/v1/store` (lihat `Catalog` di
+  `app.constants.js`). Filter hanya menampilkan brand/kategori yang punya produk di tab itu;
+  nama brand di beranda (`[data-brands]`) diisi oleh `HeroView`. Jangan menulis nama brand
+  langsung di HTML/JS.
 - **Wishlist lewat link:** `shop.html?wishlist=3,7,12` menambahkan produk itu ke wishlist
   pengunjung, lalu parameter dihapus dari URL.
 - **Service worker** (`sw.js`): network-first untuk halaman, CSS, JS, dan API;

@@ -90,9 +90,7 @@ const ProductService = (() => {
   }
 
   function getBrandMeta(product) {
-    return (
-      BRANDS.find((b) => b.id === product.brand) ?? { label: "", color: null }
-    );
+    return Catalog.brand(product.brand);
   }
 
   return Object.freeze({

@@ -34,17 +34,26 @@
       <div class="row">
         <label class="field">
           <span>Jenis</span>
-          <select name="type">{{range $f.Types}}<option value="{{.Value}}" {{if eq .Value $p.Type}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+          <select name="type" id="type-select">{{range $f.Types}}<option value="{{.Value}}" {{if eq .Value $p.Type}}selected{{end}}>{{.Label}}</option>{{end}}</select>
         </label>
         <label class="field">
           <span>Kategori</span>
-          <select name="category">{{range $f.Cats}}<option value="{{.Value}}" {{if eq .Value $p.Category}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+          <select name="category" id="category-select">
+            {{range $f.Types}}{{$t := .Value}}
+            <optgroup label="{{.Label}}" data-type="{{$t}}">
+              {{range $f.Cats}}{{if eq .Type $t}}<option value="{{.Slug}}" {{if eq .Slug $p.Category}}selected{{end}}>{{.Emoji}} {{.Name}}</option>{{end}}{{end}}
+            </optgroup>
+            {{end}}
+          </select>
         </label>
       </div>
       <div class="row">
         <label class="field">
           <span>Brand</span>
-          <select name="brand">{{range $f.Brands}}<option value="{{.Value}}" {{if eq .Value $p.Brand}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+          <input name="brand" id="brand-input" list="brand-list" value="{{$f.BrandName}}" required maxlength="40"
+            autocomplete="off" placeholder="Ketik atau pilih brand" aria-describedby="brand-hint" />
+          <datalist id="brand-list">{{range $f.Brands}}<option value="{{.Name}}"></option>{{end}}</datalist>
+          <small class="muted small" id="brand-hint" data-new="Brand baru “%s” akan dibuat saat disimpan.">Belum ada brand-nya? Ketik saja namanya.</small>
         </label>
         <label class="field">
           <span>Label</span>
