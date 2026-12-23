@@ -1,0 +1,112 @@
+// Kode yang dipakai bersama oleh index.html (app.js) dan shop.html (shop.js).
+
+/**
+ * Muat produk dari server lalu hubungkan keranjang & wishlist ke tampilan.
+ * @returns {Promise<boolean>} false bila produk gagal dimuat.
+ */
+async function bootStore() {
+  // Keranjang & wishlist tersimpan di localStorage, jadi badge bisa langsung tampil.
+  CartService.subscribe(CartView.render);
+  WishlistService.subscribe(WishlistView.render);
+
+  let ok = true;
+  try {
+    await ProductService.init();
+    if (CartService.syncWithProducts()) {
+      UIUtils.showToast("ℹ️ Keranjang disesuaikan dengan harga & stok terbaru");
+    }
+  } catch (err) {
+    console.error("Gagal memuat produk:", err);
+    ok = false;
+  }
+
+  CartView.render(CartService.getSnapshot());
+  WishlistView.render(WishlistService.getSnapshot());
+
+  document.addEventListener("keydown", _handleKeyDown);
+  _bindBackdrops();
+  _initPhoneInput();
+  _initBackToTop();
+  return ok;
+}
+
+function _bindBackdrops() {
+  const backdrops = {
+    "product-modal": () => ProductModalView.close(),
+    "order-modal": () => OrderView.close(),
+    "confirm-modal": () => ConfirmService.cancel(),
+    "success-modal": () => SuccessView.close(),
+  };
+  for (const [id, close] of Object.entries(backdrops)) {
+    document.getElementById(id)?.addEventListener("click", (e) => {
+      if (e.target.id === id) close();
+    });
+  }
+}
+
+function _handleKeyDown(e) {
+  if (e.key !== "Escape") return;
+  if (UIUtils.isModalOpen("product-modal")) {
+    ProductModalView.close();
+  } else if (UIUtils.isModalOpen("confirm-modal")) {
+    ConfirmService.cancel();
+  } else if (OrderView.isOpen()) {
+    OrderView.close();
+  } else if (UIUtils.isModalOpen("success-modal")) {
+    SuccessView.close();
+  } else if (CartView.isOpen()) {
+    CartView.close();
+  } else if (WishlistView.isOpen()) {
+    WishlistView.close();
+  }
+}
+
+function _initPhoneInput() {
+  const input = document.getElementById("order-wa");
+  if (!input) return;
+  const ALLOWED = new Set([
+    "Backspace",
+    "Delete",
+    "Tab",
+    "Escape",
+    "Enter",
+    "ArrowLeft",
+    "ArrowRight",
+    "ArrowUp",
+    "ArrowDown",
+    "Home",
+    "End",
+  ]);
+  const clean = (v) =>
+    v.replace(/[^0-9]/g, "").slice(0, AppConfig.PHONE_MAX_LENGTH);
+
+  input.addEventListener("keydown", (e) => {
+    if (ALLOWED.has(e.key)) return;
+    if ((e.ctrlKey || e.metaKey) && /^[acvx]$/i.test(e.key)) return;
+    if (/^\d$/.test(e.key)) return;
+    e.preventDefault();
+  });
+  input.addEventListener("input", () => {
+    input.value = clean(input.value);
+  });
+  input.addEventListener("paste", (e) => {
+    e.preventDefault();
+    input.value = clean(
+      (e.clipboardData ?? window.clipboardData).getData("text"),
+    );
+  });
+}
+
+function _initBackToTop() {
+  const btn = document.getElementById("back-to-top");
+  if (!btn) return;
+  window.addEventListener(
+    "scroll",
+    () => btn.classList.toggle("visible", window.scrollY > 400),
+    { passive: true },
+  );
+}
+
+function smoothScrollTop() {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}

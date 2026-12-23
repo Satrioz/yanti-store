@@ -15,38 +15,58 @@ const OrderService = (() => {
     return { valid: true, message: "" };
   }
 
+  /**
+   * Simpan pesanan ke server, lalu buka WhatsApp toko berisi detail pesanan.
+   *
+   * Harus dipanggil langsung dari event klik: tab WhatsApp dibuka *sebelum*
+   * request ke server, karena browser memblokir window.open() yang dipanggil
+   * setelah await.
+   *
+   * @returns {Promise<{success: true, order: object, waUrl: string, waOpened: boolean}
+   *                  | {success: false, message: string}>}
+   */
   async function submit(order) {
-    if (!AppConfig.USE_MOCK_DATA) {
-      try {
-        const res = await fetch(`${AppConfig.API_BASE_URL}/orders`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            customer_name: order.customerName,
-            customer_phone: order.customerPhone,
-            address: order.address,
-            note: order.note,
-            items: order.items.map((i) => ({
-              product_id: i.id,
-              color: i.color,
-              size: i.size,
-              qty: i.qty,
-            })),
-          }),
-        });
-        const json = await res.json();
-        if (!json.success) return { success: false };
-      } catch (err) {
-        console.error("Order API error:", err);
-        return { success: false };
-      }
+    const waWin = window.open("", "_blank");
+
+    let saved;
+    try {
+      const raw = await apiFetch("/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer_name: order.customerName,
+          customer_phone: order.customerPhone,
+          address: order.address,
+          note: order.note,
+          items: order.items.map((i) => ({
+            product_id: i.id,
+            color: i.color,
+            size: i.size,
+            qty: i.qty,
+          })),
+        }),
+      });
+      saved = createOrderFromApi(raw);
+    } catch (err) {
+      console.error("Order API error:", err);
+      waWin?.close();
+      const message =
+        err.name === "AbortError" || err instanceof TypeError
+          ? "Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi."
+          : err.message;
+      return { success: false, message };
     }
-    const message = _buildWAMessage(order);
-    window.open(
-      `https://wa.me/${AppConfig.STORE_WA}?text=${encodeURIComponent(message)}`,
-      "_blank",
-    );
-    return { success: true, order };
+
+    const waUrl = `https://wa.me/${AppConfig.STORE_WA}?text=${encodeURIComponent(
+      _buildWAMessage(saved),
+    )}`;
+    let waOpened = false;
+    if (waWin && !waWin.closed) {
+      waWin.opener = null;
+      waWin.location.href = waUrl;
+      waOpened = true;
+    }
+    return { success: true, order: saved, waUrl, waOpened };
   }
 
   function _buildWAMessage(order) {
@@ -57,7 +77,7 @@ const OrderService = (() => {
       })
       .join("\n");
     return [
-      "🛍️ *PESANAN BARU - Yanti Store*",
+      `🛍️ *PESANAN BARU #${order.id} - Yanti Store*`,
       "",
       `👤 *Nama:* ${order.customerName}`,
       `📱 *WA:* ${order.customerPhone}`,

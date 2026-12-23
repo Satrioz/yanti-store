@@ -1,10 +1,27 @@
 package service
 
 import (
-    "fmt"
-    "github.com/Satrioz/yanti-store/internal/domain"
-    "github.com/Satrioz/yanti-store/internal/repository"
+	"fmt"
+	"regexp"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/Satrioz/yanti-store/internal/domain"
+	"github.com/Satrioz/yanti-store/internal/repository"
 )
+
+// Order limits. Keep in sync with frontend/src/config/app.config.js.
+const (
+	MaxQtyPerItem    = 99
+	MaxItemsPerOrder = 50
+	maxNameLen       = 100
+	maxAddressLen    = 500
+	maxNoteLen       = 500
+	maxVariantLen    = 50
+)
+
+var phonePattern = regexp.MustCompile(`^\d{8,15}$`)
+
 // CreateOrderRequest is the input DTO from the HTTP handler.
 type CreateOrderRequest struct {
 	Items         []OrderItemRequest `json:"items"`
@@ -28,7 +45,6 @@ type OrderService interface {
 	GetByID(id int) (*domain.Order, error)
 }
 
-// orderService is the concrete implementation.
 type orderService struct {
 	orderRepo   repository.OrderRepository
 	productRepo repository.ProductRepository
@@ -46,23 +62,26 @@ func NewOrderService(
 }
 
 func (s *orderService) Create(req CreateOrderRequest) (*domain.Order, error) {
-	// ── Validate request ──────────────────────────────────────────────
-	if err := s.validateRequest(req); err != nil {
+	req = normalize(req)
+	if err := validateRequest(req); err != nil {
 		return nil, err
 	}
 
-	// ── Build order items + calculate total ───────────────────────────
-	var items []domain.OrderItem
+	// ── Build order items from server-side prices ─────────────────────
+	items := make([]domain.OrderItem, 0, len(req.Items))
+	qtyByID := make(map[int]int)
 	total := 0
 
 	for _, item := range req.Items {
 		product, err := s.productRepo.FindByID(item.ProductID)
 		if err != nil {
-			return nil, fmt.Errorf("order service - Create: product %d not found", item.ProductID)
+			return nil, invalid("produk %d tidak ditemukan", item.ProductID)
 		}
 
 		subtotal := product.Price * item.Qty
-		total   += subtotal
+		total += subtotal
+		// Same product in different colours/sizes shares one stock pool.
+		qtyByID[product.ID] += item.Qty
 
 		items = append(items, domain.OrderItem{
 			ProductID: product.ID,
@@ -74,6 +93,11 @@ func (s *orderService) Create(req CreateOrderRequest) (*domain.Order, error) {
 			Qty:       item.Qty,
 			Subtotal:  subtotal,
 		})
+	}
+
+	// ── Reserve stock (atomic: all or nothing) ────────────────────────
+	if err := s.productRepo.ReserveStock(qtyByID); err != nil {
+		return nil, fmt.Errorf("order service - Create: %w", err)
 	}
 
 	// ── Persist ───────────────────────────────────────────────────────
@@ -90,13 +114,12 @@ func (s *orderService) Create(req CreateOrderRequest) (*domain.Order, error) {
 	if err != nil {
 		return nil, fmt.Errorf("order service - Create: %w", err)
 	}
-
 	return saved, nil
 }
 
 func (s *orderService) GetByID(id int) (*domain.Order, error) {
 	if id <= 0 {
-		return nil, fmt.Errorf("order service - GetByID: invalid id %d", id)
+		return nil, invalid("id pesanan tidak valid")
 	}
 	order, err := s.orderRepo.FindByID(id)
 	if err != nil {
@@ -105,24 +128,52 @@ func (s *orderService) GetByID(id int) (*domain.Order, error) {
 	return order, nil
 }
 
-// validateRequest checks required fields before processing.
-func (s *orderService) validateRequest(req CreateOrderRequest) error {
-	if req.CustomerName == "" {
-		return fmt.Errorf("customer name is required")
+func normalize(req CreateOrderRequest) CreateOrderRequest {
+	req.CustomerName = strings.TrimSpace(req.CustomerName)
+	req.CustomerPhone = strings.TrimSpace(req.CustomerPhone)
+	req.Address = strings.TrimSpace(req.Address)
+	req.Note = strings.TrimSpace(req.Note)
+	for i := range req.Items {
+		req.Items[i].Color = strings.TrimSpace(req.Items[i].Color)
+		req.Items[i].Size = strings.TrimSpace(req.Items[i].Size)
 	}
-	if req.CustomerPhone == "" {
-		return fmt.Errorf("customer phone is required")
-	}
-	if req.Address == "" {
-		return fmt.Errorf("address is required")
-	}
-	if len(req.Items) == 0 {
-		return fmt.Errorf("order must have at least one item")
+	return req
+}
+
+// validateRequest checks required fields and limits before processing.
+func validateRequest(req CreateOrderRequest) error {
+	switch {
+	case req.CustomerName == "":
+		return invalid("nama wajib diisi")
+	case utf8.RuneCountInString(req.CustomerName) > maxNameLen:
+		return invalid("nama maksimal %d karakter", maxNameLen)
+	case req.CustomerPhone == "":
+		return invalid("nomor WhatsApp wajib diisi")
+	case !phonePattern.MatchString(req.CustomerPhone):
+		return invalid("nomor WhatsApp harus 8–15 digit angka")
+	case req.Address == "":
+		return invalid("alamat wajib diisi")
+	case utf8.RuneCountInString(req.Address) > maxAddressLen:
+		return invalid("alamat maksimal %d karakter", maxAddressLen)
+	case utf8.RuneCountInString(req.Note) > maxNoteLen:
+		return invalid("catatan maksimal %d karakter", maxNoteLen)
+	case len(req.Items) == 0:
+		return invalid("pesanan harus berisi minimal 1 produk")
+	case len(req.Items) > MaxItemsPerOrder:
+		return invalid("pesanan maksimal %d baris produk", MaxItemsPerOrder)
 	}
 	for _, item := range req.Items {
-		if item.Qty <= 0 {
-			return fmt.Errorf("item quantity must be greater than 0")
+		if item.Qty <= 0 || item.Qty > MaxQtyPerItem {
+			return invalid("jumlah per produk harus 1–%d", MaxQtyPerItem)
+		}
+		if utf8.RuneCountInString(item.Color) > maxVariantLen ||
+			utf8.RuneCountInString(item.Size) > maxVariantLen {
+			return invalid("varian produk terlalu panjang")
 		}
 	}
 	return nil
+}
+
+func invalid(format string, args ...any) error {
+	return domain.NewError(domain.ErrInvalidInput, format, args...)
 }

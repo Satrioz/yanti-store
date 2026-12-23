@@ -1,54 +1,55 @@
 package main
 
 import (
-    "fmt"
-    "log"
-    "net/http"
+	"log"
+	"net/http"
+	"time"
 
-    "github.com/Satrioz/yanti-store/internal/config"
-    "github.com/Satrioz/yanti-store/internal/handler"
-    "github.com/Satrioz/yanti-store/internal/repository"
-    "github.com/Satrioz/yanti-store/internal/service"
+	"github.com/Satrioz/yanti-store/internal/config"
+	"github.com/Satrioz/yanti-store/internal/handler"
+	"github.com/Satrioz/yanti-store/internal/repository"
+	"github.com/Satrioz/yanti-store/internal/service"
 )
 
 func main() {
-	// Load config
 	cfg := config.Load()
 
 	// Wire up layers: repository → service → handler
-	productRepo    := repository.NewProductRepository()
+	productRepo := repository.NewProductRepository()
 	productService := service.NewProductService(productRepo)
 	productHandler := handler.NewProductHandler(productService)
 
-	orderRepo    := repository.NewOrderRepository()
+	orderRepo := repository.NewOrderRepository()
 	orderService := service.NewOrderService(orderRepo, productRepo)
 	orderHandler := handler.NewOrderHandler(orderService)
 
-	// Router — compatible with Go 1.21 and below
+	// Router (method + path patterns need Go 1.22+)
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/products", productHandler.GetAll)
+	mux.HandleFunc("GET /api/v1/products/{id}", productHandler.GetByID)
+	mux.HandleFunc("POST /api/v1/orders", orderHandler.Create)
 
-	mux.HandleFunc("/api/v1/products",  productHandler.Route)
-	mux.HandleFunc("/api/v1/products/", productHandler.RouteWithID)
-	mux.HandleFunc("/api/v1/orders",    orderHandler.Route)
-	mux.HandleFunc("/api/v1/orders/",   orderHandler.RouteWithID)
+	// Reading an order exposes customer data, so it is admin-only.
+	if cfg.AdminToken != "" {
+		mux.HandleFunc("GET /api/v1/orders/{id}",
+			handler.RequireToken(cfg.AdminToken, orderHandler.GetByID))
+	} else {
+		log.Println("ADMIN_TOKEN not set: GET /api/v1/orders/{id} is disabled")
+	}
+	if cfg.AllowedOrigin == "*" {
+		log.Println("ALLOWED_ORIGIN not set: CORS allows any origin (fine for local dev only)")
+	}
 
-	// Start server
-	addr := fmt.Sprintf(":%s", cfg.Port)
-	log.Printf("🕌 Yanti Store API running on http://localhost%s", addr)
-	log.Fatal(http.ListenAndServe(addr, withCORS(mux)))
-}
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           handler.WithCORS(cfg.AllowedOrigin, mux),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+	}
 
-// withCORS allows the frontend (localhost:5500) to call the API
-func withCORS(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
+	log.Printf("🕌 Yanti Store API running on http://localhost:%s", cfg.Port)
+	log.Fatal(srv.ListenAndServe())
 }

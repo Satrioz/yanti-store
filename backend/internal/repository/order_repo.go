@@ -1,8 +1,8 @@
 package repository
 
 import (
-	"fmt"
 	"sync"
+
 	"github.com/Satrioz/yanti-store/internal/domain"
 )
 
@@ -31,7 +31,7 @@ func (r *inMemoryOrderRepo) Save(order *domain.Order) (*domain.Order, error) {
 	defer r.mu.Unlock()
 
 	r.counter++
-	order.ID     = r.counter
+	order.ID = r.counter
 	order.Status = "pending"
 	r.orders[order.ID] = order
 	return order, nil
@@ -43,7 +43,7 @@ func (r *inMemoryOrderRepo) FindByID(id int) (*domain.Order, error) {
 
 	order, ok := r.orders[id]
 	if !ok {
-		return nil, fmt.Errorf("order with id %d not found", id)
+		return nil, domain.NewError(domain.ErrNotFound, "pesanan %d tidak ditemukan", id)
 	}
 	return order, nil
 }

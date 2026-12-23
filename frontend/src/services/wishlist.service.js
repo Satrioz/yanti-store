@@ -1,11 +1,12 @@
 const WishlistService = (() => {
-  const KEY = "yanti_wishlist";
+  const KEY = AppConfig.WISHLIST_STORAGE_KEY;
   let _ids = _load();
   let _onChange = null;
 
   function _load() {
     try {
-      return JSON.parse(localStorage.getItem(KEY)) || [];
+      const raw = JSON.parse(localStorage.getItem(KEY));
+      return Array.isArray(raw) ? raw.filter(Number.isInteger) : [];
     } catch {
       return [];
     }
@@ -18,6 +19,12 @@ const WishlistService = (() => {
   function _notify() {
     if (typeof _onChange === "function") _onChange(getSnapshot());
   }
+
+  window.addEventListener("storage", (e) => {
+    if (e.key !== KEY) return;
+    _ids = _load();
+    _notify();
+  });
 
   function subscribe(cb) {
     _onChange = cb;

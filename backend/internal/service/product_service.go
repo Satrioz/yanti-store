@@ -1,9 +1,10 @@
 package service
 
 import (
-    "fmt"
-    "github.com/Satrioz/yanti-store/internal/domain"
-    "github.com/Satrioz/yanti-store/internal/repository"
+	"fmt"
+
+	"github.com/Satrioz/yanti-store/internal/domain"
+	"github.com/Satrioz/yanti-store/internal/repository"
 )
 
 // ProductService defines the business logic contract for products.
@@ -12,7 +13,6 @@ type ProductService interface {
 	GetByID(id int) (*domain.Product, error)
 }
 
-// productService is the concrete implementation.
 type productService struct {
 	repo repository.ProductRepository
 }
@@ -32,7 +32,7 @@ func (s *productService) GetAll() ([]domain.Product, error) {
 
 func (s *productService) GetByID(id int) (*domain.Product, error) {
 	if id <= 0 {
-		return nil, fmt.Errorf("product service - GetByID: invalid id %d", id)
+		return nil, invalid("id produk tidak valid")
 	}
 	product, err := s.repo.FindByID(id)
 	if err != nil {

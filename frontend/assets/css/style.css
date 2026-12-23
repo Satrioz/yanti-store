@@ -626,6 +626,18 @@ button {
   margin-top: 14px;
   font-weight: 600;
 }
+.empty-state__sub {
+  margin-top: 6px;
+  font-size: 0.85rem;
+}
+/* Pesan "gagal memuat" ditaruh di dalam .product-grid: bentangkan selebar grid */
+.load-error {
+  grid-column: 1 / -1;
+}
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
 
 /* ── PRODUCT CARD ── */
 .product-card {

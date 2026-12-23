@@ -1,10 +1,13 @@
-// ── Kategori & Brand (semua produk) ──────────────────────────────────────────
+// ── Kategori & Brand (tab "Semua") ──────────────────────────────────────────
 
 const CATEGORIES = Object.freeze([
   { id: "semua", label: "🌟 Semua" },
   { id: "wanita", label: "🧕 Wanita" },
   { id: "pria", label: "👘 Pria" },
   { id: "anak", label: "👦 Anak-anak" },
+  { id: "makeup", label: "💄 Makeup" },
+  { id: "skincare", label: "🧴 Skincare" },
+  { id: "perawatan", label: "✨ Perawatan" },
   { id: "promo", label: "🔥 Promo" },
 ]);
 
@@ -106,15 +109,22 @@ const PRICE_RANGE = Object.freeze({
   step: 5000,
 });
 
-/** Default filter tambah priceMin & priceMax */
-// Update DEFAULT_FILTER yang sudah ada menjadi:
 const DEFAULT_FILTER = Object.freeze({
   category: "semua",
   brand: "semua",
   type: "semua",
   sort: "default",
   query: "",
-  priceMin: 0,
-  priceMax: 350000,
+  priceMin: PRICE_RANGE.min,
+  priceMax: PRICE_RANGE.max,
   view: "grid", // 'grid' | 'list'
 });
+
+/** Kategori & brand yang ditampilkan untuk tiap tab. */
+function filterOptionsFor(type) {
+  if (type === "beauty")
+    return { categories: BEAUTY_CATEGORIES, brands: BEAUTY_BRANDS };
+  if (type === "fashion")
+    return { categories: FASHION_CATEGORIES, brands: FASHION_BRANDS };
+  return { categories: CATEGORIES, brands: BRANDS };
+}

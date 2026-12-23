@@ -3,8 +3,8 @@ const ShopView = (() => {
 
   function init() {
     const params = new URLSearchParams(window.location.search);
-    const type = params.get("type") || "semua";
-    _apply(type);
+    const type = params.get("type");
+    _apply(["fashion", "beauty"].includes(type) ? type : "semua");
   }
 
   function setType(type, el) {
@@ -51,25 +51,10 @@ const ShopView = (() => {
       .getElementById("bn-beauty")
       ?.classList.toggle("active", type === "beauty");
 
-    // Pilih kategori & brand sesuai tipe
-    const cats =
-      type === "beauty"
-        ? BEAUTY_CATEGORIES
-        : type === "fashion"
-          ? FASHION_CATEGORIES
-          : FASHION_CATEGORIES; // semua → default fashion cats
-
-    const brnds =
-      type === "beauty"
-        ? BEAUTY_BRANDS
-        : type === "fashion"
-          ? FASHION_BRANDS
-          : BRANDS; // semua → semua brand
-
-    // Set type di filter lalu reset & render
+    // Set type di filter lalu reset & render (kategori/brand mengikuti tab)
     FilterView.setType(type);
     FilterView.reset();
-    FilterView.render(cats, brnds);
+    FilterView.render();
 
     // Render price slider
     UIUtils.setHtml(
@@ -82,12 +67,7 @@ const ShopView = (() => {
   }
 
   function resetFilter() {
-    const cats =
-      _activeType === "beauty" ? BEAUTY_CATEGORIES : FASHION_CATEGORIES;
-    const brnds = _activeType === "beauty" ? BEAUTY_BRANDS : FASHION_BRANDS;
-    FilterView.setType(_activeType);
-    FilterView.reset();
-    FilterView.render(cats, brnds);
+    _apply(_activeType);
   }
 
   return Object.freeze({ init, setType, resetFilter });

@@ -1,6 +1,18 @@
 const UIUtils = (() => {
   function formatRp(amount) {
-    return "Rp " + amount.toLocaleString("id-ID");
+    return "Rp " + (Number(amount) || 0).toLocaleString("id-ID");
+  }
+
+  const _ESC = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  };
+  /** Escape teks sebelum dimasukkan ke HTML (isi elemen maupun atribut). */
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (c) => _ESC[c]);
   }
 
   let _timer = null;
@@ -47,6 +59,7 @@ const UIUtils = (() => {
 
   return Object.freeze({
     formatRp,
+    escapeHtml,
     showToast,
     openModal,
     closeModal,
@@ -59,4 +72,9 @@ const UIUtils = (() => {
 
 function formatRp(amount) {
   return UIUtils.formatRp(amount);
+}
+
+/** Singkatan UIUtils.escapeHtml untuk dipakai di template string. */
+function esc(value) {
+  return UIUtils.escapeHtml(value);
 }

@@ -9,7 +9,7 @@ type Product struct {
 	Type     string `json:"type"`     // fashion | beauty
 	Price    int    `json:"price"`
 	Emoji    string `json:"emoji"`
-	Badge    string `json:"badge"`    // Terlaris | Baru | Promo | ""
+	Badge    string `json:"badge"` // Terlaris | Baru | Promo | ""
 	Desc     string `json:"desc"`
 	Stock    int    `json:"stock"`
 }

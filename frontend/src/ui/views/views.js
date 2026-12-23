@@ -3,19 +3,15 @@
 const FilterView = (() => {
   let _filter = createFilterState();
 
-  function render(cats, brnds) {
-    const c =
-      cats ||
-      (_filter.type === "beauty" ? BEAUTY_CATEGORIES : FASHION_CATEGORIES);
-    const b =
-      brnds || (_filter.type === "beauty" ? BEAUTY_BRANDS : FASHION_BRANDS);
+  function render() {
+    const { categories, brands } = filterOptionsFor(_filter.type);
     UIUtils.setHtml(
       "category-pills",
-      Components.categoryPills(c, _filter.category, "FilterView.setCategory"),
+      Components.categoryPills(categories, _filter.category),
     );
     UIUtils.setHtml(
       "brand-pills",
-      Components.brandPills(b, _filter.brand, "FilterView.setBrand"),
+      Components.brandPills(brands, _filter.brand),
     );
     const sel = document.getElementById("sort-select");
     if (sel) sel.innerHTML = Components.sortOptions(_filter.sort);
@@ -25,9 +21,7 @@ const FilterView = (() => {
 
   function _renderLabel() {
     const catLabel =
-      [...FASHION_CATEGORIES, ...BEAUTY_CATEGORIES].find(
-        (c) => c.id === _filter.category,
-      )?.label ?? "Semua";
+      CATEGORIES.find((c) => c.id === _filter.category)?.label ?? "Semua";
     const brandLabel =
       BRANDS.find((b) => b.id === _filter.brand)?.label ?? "Semua Brand";
     let text = "Semua produk";
@@ -40,20 +34,14 @@ const FilterView = (() => {
 
   function setCategory(id, el) {
     _filter.category = id;
-    document
-      .querySelectorAll("#category-pills .pill")
-      .forEach((p) => p.classList.remove("active"));
-    el?.classList.add("active");
+    _markActivePill("category-pills", id, el);
     _renderLabel();
     ProductGridView.render(_filter);
   }
 
   function setBrand(id, el) {
     _filter.brand = id;
-    document
-      .querySelectorAll("#brand-pills .pill")
-      .forEach((p) => p.classList.remove("active"));
-    el?.classList.add("active");
+    _markActivePill("brand-pills", id, el);
     _renderLabel();
     ProductGridView.render(_filter);
   }
@@ -62,9 +50,21 @@ const FilterView = (() => {
     _filter.sort = val;
     ProductGridView.render(_filter);
   }
+  // Pill di-klik langsung (el) atau dari tombol ✕ di tag filter (el = null).
+  function _markActivePill(containerId, id, el) {
+    document.querySelectorAll(`#${containerId} .pill`).forEach((p) => {
+      p.classList.toggle("active", el ? p === el : p.dataset.id === id);
+    });
+  }
+
   function setQuery(q) {
     _filter.query = q;
     ProductGridView.render(_filter);
+  }
+  function clearQuery() {
+    const sb = document.getElementById("search-box");
+    if (sb) sb.value = "";
+    setQuery("");
   }
   function setType(type) {
     _filter.type = type;
@@ -88,16 +88,25 @@ const FilterView = (() => {
   // ── Price filter ──────────────────────────────────────────────────────────
 
   function setPriceMin(val) {
-    const min = parseInt(val);
-    if (min >= _filter.priceMax) return;
+    const min = parseInt(val, 10);
+    if (min >= _filter.priceMax) {
+      // Jangan biarkan slider melewati batas atas: kembalikan posisinya.
+      const el = document.getElementById("price-range-min");
+      if (el) el.value = _filter.priceMin;
+      return;
+    }
     _filter.priceMin = min;
     _updatePriceUI();
     ProductGridView.render(_filter);
   }
 
   function setPriceMax(val) {
-    const max = parseInt(val);
-    if (max <= _filter.priceMin) return;
+    const max = parseInt(val, 10);
+    if (max <= _filter.priceMin) {
+      const el = document.getElementById("price-range-max");
+      if (el) el.value = _filter.priceMax;
+      return;
+    }
     _filter.priceMax = max;
     _updatePriceUI();
     ProductGridView.render(_filter);
@@ -158,6 +167,7 @@ const FilterView = (() => {
     setBrand,
     setSort,
     setQuery,
+    clearQuery,
     setType,
     reset,
     getCurrentFilter,
@@ -165,7 +175,7 @@ const FilterView = (() => {
     setPriceMax,
     setPricePreset,
     resetPrice,
-    setView, // ← tambah
+    setView,
   });
 })();
 
@@ -241,7 +251,11 @@ const ProductModalView = (() => {
     const size =
       document.querySelector("#size-group  .option-btn.active")?.dataset
         .value ?? "";
-    CartService.addItem(p, color, size);
+    const result = CartService.addItem(p, color, size);
+    if (!result.ok) {
+      UIUtils.showToast(result.message);
+      return;
+    }
     UIUtils.showToast(`${p.emoji} ${p.name} ditambahkan!`);
     close();
   }
@@ -319,7 +333,7 @@ const CartView = (() => {
       Components.cartActions(count, _selected.size),
     );
     document
-      .querySelector(`.cart-item[data-key="${key}"]`)
+      .querySelector(`.cart-item[data-key="${CSS.escape(key)}"]`)
       ?.classList.toggle("cart-item--selected", checked);
   }
 
@@ -371,7 +385,8 @@ const CartView = (() => {
         return;
       }
     }
-    CartService.changeQty(key, delta);
+    const result = CartService.changeQty(key, delta);
+    if (!result.ok && result.message) UIUtils.showToast(result.message);
   }
 
   function deleteSelected() {
@@ -422,7 +437,10 @@ const OrderView = (() => {
     return UIUtils.isModalOpen(ID);
   }
 
+  let _submitting = false;
+
   async function submit() {
+    if (_submitting) return;
     const formData = {
       customerName: document.getElementById("order-name")?.value.trim() ?? "",
       customerPhone: document.getElementById("order-wa")?.value.trim() ?? "",
@@ -436,8 +454,30 @@ const OrderView = (() => {
     }
 
     const { items } = CartService.getSnapshot();
+    if (items.length === 0) {
+      UIUtils.showToast("⚠️ Keranjang masih kosong.");
+      return;
+    }
     const order = createOrder(items, formData);
-    const result = await OrderService.submit(order);
+
+    const btn = document.getElementById("order-submit-btn");
+    _submitting = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.dataset.label = btn.textContent;
+      btn.textContent = "⏳ Mengirim pesanan...";
+    }
+    let result;
+    try {
+      // Dipanggil langsung (tanpa await sebelumnya) supaya tab WhatsApp tidak diblokir.
+      result = await OrderService.submit(order);
+    } finally {
+      _submitting = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = btn.dataset.label;
+      }
+    }
 
     if (result.success) {
       CartService.clear();
@@ -448,9 +488,13 @@ const OrderView = (() => {
           if (el) el.value = "";
         },
       );
-      SuccessView.open(result.order);
+      SuccessView.open(result.order, result.waUrl, result.waOpened);
     } else {
-      UIUtils.showToast("❌ Gagal mengirim pesanan. Coba lagi.");
+      UIUtils.showToast(`❌ Gagal mengirim pesanan: ${result.message}`);
+      // Stok di server bisa berubah: muat ulang agar keranjang ikut menyesuaikan.
+      ProductService.init()
+        .then(() => CartService.syncWithProducts())
+        .catch(() => {});
     }
   }
 
@@ -461,8 +505,11 @@ const OrderView = (() => {
 
 const SuccessView = (() => {
   const ID = "success-modal";
-  function open(order) {
-    UIUtils.setHtml("success-modal-content", Components.orderSuccess(order));
+  function open(order, waUrl, waOpened) {
+    UIUtils.setHtml(
+      "success-modal-content",
+      Components.orderSuccess(order, waUrl, waOpened),
+    );
     UIUtils.openModal(ID);
   }
   function close() {
@@ -486,10 +533,7 @@ const WishlistView = (() => {
         : products.map(Components.wishlistItem).join(""),
     );
 
-    // Re-render grid agar icon ❤️ ikut update
-
-    // Update tombol wishlist di modal jika sedang terbuka
-    _syncModalBtn();
+    _syncWishBtns();
   }
 
   function _setBadge(id, count) {
@@ -497,18 +541,6 @@ const WishlistView = (() => {
     if (!el) return;
     el.textContent = count;
     el.classList.toggle("hidden", count === 0);
-  }
-
-  function _syncModalBtn() {
-    const container = document.querySelector(".pmodal__actions .btn-wishlist");
-    if (!container) return;
-    const productId = parseInt(
-      container.getAttribute("onclick")?.match(/\d+/)?.[0],
-    );
-    if (!productId) return;
-    const isWish = WishlistService.has(productId);
-    container.className = `btn-wishlist ${isWish ? "btn-wishlist--active" : ""}`;
-    container.innerHTML = `${isWish ? "❤️" : "🤍"} <span>${isWish ? "Tersimpan" : "Wishlist"}</span>`;
   }
 
   function open() {
@@ -535,9 +567,6 @@ const WishlistView = (() => {
     WishlistService.toggle(productId);
     const p = ProductService.getById(productId);
 
-    // Update SEMUA tombol wishlist untuk produk ini — langsung tanpa re-render grid
-    _updateAllWishBtns(productId, !wasWish);
-
     UIUtils.showToast(
       wasWish
         ? `🤍 ${p?.name} dihapus dari wishlist`
@@ -545,22 +574,24 @@ const WishlistView = (() => {
     );
   }
 
-  function _updateAllWishBtns(productId, isWish) {
-    // Update tombol bulat di product card
-    document
-      .querySelectorAll(`.btn-wishlist-circle[onclick*="${productId}"]`)
-      .forEach((btn) => {
-        btn.className = `btn-wishlist-circle ${isWish ? "btn-wishlist-circle--active" : ""}`;
-        btn.innerHTML = isWish ? "❤️" : "🤍";
-      });
-
-    // Update tombol di product modal (jika terbuka)
-    document
-      .querySelectorAll(`.btn-wishlist-pill[onclick*="${productId}"]`)
-      .forEach((btn) => {
-        btn.className = `btn-wishlist-pill ${isWish ? "btn-wishlist-pill--active" : ""}`;
-        btn.innerHTML = `${isWish ? "❤️" : "🤍"} <span>${isWish ? "Tersimpan" : "Wishlist"}</span>`;
-      });
+  /** Samakan semua tombol wishlist (kartu, list, modal) dengan isi wishlist, tanpa render ulang grid. */
+  function _syncWishBtns() {
+    document.querySelectorAll("[data-wish-id]").forEach((btn) => {
+      const isWish = WishlistService.has(Number(btn.dataset.wishId));
+      const isPill = btn.classList.contains("btn-wishlist-pill");
+      btn.classList.toggle(
+        isPill ? "btn-wishlist-pill--active" : "btn-wishlist-circle--active",
+        isWish,
+      );
+      btn.setAttribute(
+        "aria-label",
+        isWish ? "Hapus dari wishlist" : "Tambah ke wishlist",
+      );
+      // Pill dengan teks ("Tersimpan"/"Wishlist") vs. ikon saja.
+      btn.innerHTML = btn.querySelector("span")
+        ? Components.wishPillInner(isWish)
+        : Components.wishIcon(isWish);
+    });
   }
 
   function remove(productId) {
