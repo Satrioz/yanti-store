@@ -130,6 +130,7 @@ yanti-store/
 - [ ] Harga coret untuk promo
 - [ ] Payment gateway (Midtrans / QRIS dinamis) bila transfer manual mulai merepotkan
 - [ ] Tracking pengiriman
+- [ ] Coba warna lipstik di wajah lewat kamera HP (MediaPipe, diproses di HP, tanpa upload foto). Butuh kode warna per varian di admin.
 
 ---
 
