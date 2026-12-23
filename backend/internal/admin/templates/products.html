@@ -1,0 +1,39 @@
+{{define "content"}}
+<div class="page-head">
+  <h1 class="page-title">Produk</h1>
+  <a class="btn btn--primary" href="/admin/products/new">＋ Tambah produk</a>
+</div>
+
+<div class="toolbar">
+  <nav class="tabs">
+    <a href="/admin/products" class="{{if not .Data.ShowArchived}}active{{end}}">Tampil di toko</a>
+    <a href="/admin/products?arsip=1" class="{{if .Data.ShowArchived}}active{{end}}">Arsip <span class="count">{{.Data.ArchivedCount}}</span></a>
+  </nav>
+  <form method="get" action="/admin/products" class="search">
+    {{if .Data.ShowArchived}}<input type="hidden" name="arsip" value="1" />{{end}}
+    <input type="search" name="q" value="{{.Data.Q}}" placeholder="Cari nama produk…" aria-label="Cari produk" />
+  </form>
+</div>
+
+{{if .Data.Products}}
+<div class="product-grid">
+  {{range .Data.Products}}
+  <a class="card product-tile" href="/admin/products/{{.ID}}">
+    <div class="product-tile__img">
+      {{if .Thumb}}<img src="{{.Thumb}}" alt="" loading="lazy" />{{else}}<span>{{.Emoji}}</span>{{end}}
+    </div>
+    <div class="product-tile__body">
+      <p class="product-tile__name">{{.Name}}</p>
+      <p class="muted small">{{rupiah .Price}} · {{len .Variants}} varian</p>
+      <span class="pill {{if eq .Stock 0}}pill--red{{else if le .Stock 5}}pill--amber{{else}}pill--green{{end}}">
+        Stok {{.Stock}}
+      </span>
+      {{if .Badge}}<span class="pill">{{.Badge}}</span>{{end}}
+    </div>
+  </a>
+  {{end}}
+</div>
+{{else}}
+<p class="card empty">{{if .Data.Q}}Tidak ada produk dengan nama “{{.Data.Q}}”.{{else if .Data.ShowArchived}}Arsip kosong.{{else}}Belum ada produk.{{end}}</p>
+{{end}}
+{{end}}

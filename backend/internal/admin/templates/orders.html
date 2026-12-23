@@ -1,0 +1,33 @@
+{{define "content"}}
+<h1 class="page-title">Pesanan</h1>
+
+<nav class="tabs" aria-label="Filter status">
+  <a href="/admin/orders" class="{{if eq .Data.Status ""}}active{{end}}">Semua</a>
+  {{range .Data.Statuses}}
+  <a href="/admin/orders?status={{.Value}}" class="{{if eq $.Data.Status .Value}}active{{end}}">
+    {{.Label}} <span class="count">{{index $.Data.Counts .Value}}</span>
+  </a>
+  {{end}}
+</nav>
+
+{{if .Data.Orders}}
+<div class="list">
+  {{range .Data.Orders}}
+  <a class="card order-row" href="/admin/orders/{{.ID}}">
+    <div class="order-row__main">
+      <p class="order-row__title"><strong>#{{.ID}}</strong> · {{.CustomerName}}</p>
+      <p class="muted small">
+        {{datetime .CreatedAt}} · {{len .Items}} produk · {{deliveryLabel .DeliveryMethod}}{{if .ZoneName}} ({{.ZoneName}}){{end}}
+      </p>
+    </div>
+    <div class="order-row__side">
+      <span class="status status--{{.Status}}">{{statusLabel .Status}}</span>
+      <strong>{{rupiah .Total}}</strong>
+    </div>
+  </a>
+  {{end}}
+</div>
+{{else}}
+<p class="card empty">Belum ada pesanan{{if .Data.Status}} dengan status ini{{end}}.</p>
+{{end}}
+{{end}}

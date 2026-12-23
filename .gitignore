@@ -10,3 +10,10 @@ logs/
 frontend/dist/
 frontend/node_modules/
 frontend/assets/images/uploads/
+
+# Database, uploaded photos and backups (contain customer data)
+backend/data/
+data/
+*.db
+*.db-wal
+*.db-shm

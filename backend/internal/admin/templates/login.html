@@ -1,0 +1,29 @@
+{{define "content"}}
+<div class="login">
+  <div class="card login__card">
+    <h1 class="login__title">🕌 Yanti Store</h1>
+    <p class="muted">Masuk ke panel admin</p>
+
+    {{if .Data.NoAdmin}}
+    <div class="alert alert--warn">
+      Belum ada akun admin. Jalankan server dengan variabel
+      <code>ADMIN_PASSWORD</code> (minimal 8 karakter) untuk membuat akun
+      <code>admin</code>, lalu muat ulang halaman ini.
+    </div>
+    {{end}}
+
+    <form method="post" action="/admin/login" class="form">
+      <input type="hidden" name="next" value="{{.Data.Next}}" />
+      <label class="field">
+        <span>Username</span>
+        <input name="username" autocomplete="username" required autofocus value="admin" />
+      </label>
+      <label class="field">
+        <span>Password</span>
+        <input name="password" type="password" autocomplete="current-password" required />
+      </label>
+      <button class="btn btn--primary btn--block">Masuk</button>
+    </form>
+  </div>
+</div>
+{{end}}

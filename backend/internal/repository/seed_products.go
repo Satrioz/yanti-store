@@ -2,7 +2,9 @@ package repository
 
 import "github.com/Satrioz/yanti-store/internal/domain"
 
-func seedProducts() []domain.Product {
+// seedProductList is the initial catalogue. Stock is the total per product;
+// Seed spreads it over the variants.
+func seedProductList() []domain.Product {
 	return []domain.Product{
 		// ── FASHION · RABBANI ────────────────────────────────────────────
 		{ID: 1, Type: "fashion", Category: "wanita", Brand: "rabbani", Price: 285000, Stock: 15, Emoji: "👗", Badge: "Terlaris", Name: "Gamis Rabbani Syar'i Premium", Desc: "Koleksi signature Rabbani, bahan jersey premium anti-kusut. Tersedia warna cerah dan netral."},

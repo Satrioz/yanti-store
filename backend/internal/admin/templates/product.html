@@ -1,0 +1,159 @@
+{{define "content"}}
+{{$f := .Data}}{{$p := $f.Product}}
+<p><a href="/admin/products" class="link-muted">← Semua produk</a></p>
+<div class="page-head">
+  <h1 class="page-title">{{if $f.IsNew}}Tambah Produk{{else}}{{$p.Name}}{{end}}</h1>
+  {{if and (not $f.IsNew) $p.Active}}<a class="link-muted" href="/produk/{{$p.ID}}" target="_blank" rel="noopener">Lihat di toko ↗</a>{{end}}
+</div>
+
+{{if and (not $f.IsNew) (not $p.Active)}}
+<div class="alert alert--warn">📦 Produk ini diarsipkan dan tidak tampil di toko.</div>
+{{end}}
+
+<form method="post" enctype="multipart/form-data" class="form"
+  action="{{if $f.IsNew}}/admin/products/new{{else}}/admin/products/{{$p.ID}}{{end}}">
+  <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+
+  <div class="grid-2">
+    <section class="card">
+      <h2 class="card__title">Info produk</h2>
+      <label class="field">
+        <span>Nama produk</span>
+        <input name="name" value="{{$p.Name}}" required maxlength="120" />
+      </label>
+      <div class="row">
+        <label class="field">
+          <span>Harga (Rp)</span>
+          <input name="price" value="{{if $p.Price}}{{$p.Price}}{{end}}" inputmode="numeric" required placeholder="150000" />
+        </label>
+        <label class="field field--sm">
+          <span>Emoji</span>
+          <input name="emoji" value="{{$p.Emoji}}" maxlength="8" />
+        </label>
+      </div>
+      <div class="row">
+        <label class="field">
+          <span>Jenis</span>
+          <select name="type">{{range $f.Types}}<option value="{{.Value}}" {{if eq .Value $p.Type}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+        </label>
+        <label class="field">
+          <span>Kategori</span>
+          <select name="category">{{range $f.Cats}}<option value="{{.Value}}" {{if eq .Value $p.Category}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+        </label>
+      </div>
+      <div class="row">
+        <label class="field">
+          <span>Brand</span>
+          <select name="brand">{{range $f.Brands}}<option value="{{.Value}}" {{if eq .Value $p.Brand}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+        </label>
+        <label class="field">
+          <span>Label</span>
+          <select name="badge">{{range $f.Badges}}<option value="{{.Value}}" {{if eq .Value $p.Badge}}selected{{end}}>{{.Label}}</option>{{end}}</select>
+        </label>
+      </div>
+      <label class="field">
+        <span>Deskripsi</span>
+        <textarea name="desc" rows="4" maxlength="2000">{{$p.Desc}}</textarea>
+      </label>
+    </section>
+
+    <section class="card">
+      <h2 class="card__title">Foto</h2>
+      <div class="photo">
+        <div class="photo__preview" id="photo-preview">
+          {{if $p.Thumb}}<img src="{{$p.Thumb}}" alt="Foto {{$p.Name}}" />{{else}}<span>{{$p.Emoji}}</span>{{end}}
+        </div>
+        <label class="field">
+          <span>{{if $p.Image}}Ganti foto{{else}}Unggah foto{{end}} (JPG/PNG/WebP, maks. {{$f.MaxPhoto}} MB)</span>
+          <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" id="photo-input" />
+        </label>
+        <p class="muted small">Foto otomatis diperkecil & dikompres supaya cepat dibuka di HP. Data lokasi (GPS) di foto ikut dihapus.</p>
+        {{if $p.Image}}
+        <label class="check"><input type="checkbox" name="remove_photo" value="1" /> Hapus foto (kembali pakai emoji)</label>
+        {{end}}
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="page-head">
+      <h2 class="card__title">Varian &amp; stok</h2>
+      <span class="muted small" id="stock-total"></span>
+    </div>
+    <p class="muted small">Setiap kombinasi warna &amp; ukuran punya stok sendiri. Kosongkan warna/ukuran jika tidak ada (mis. lipstik satu ukuran).</p>
+
+    <div class="variants" id="variants">
+      <div class="variants__head"><span>Warna</span><span>Ukuran</span><span>Stok</span><span></span></div>
+      {{range $p.Variants}}
+      <div class="variant-row">
+        <input type="hidden" name="v_id" value="{{if .ID}}{{.ID}}{{end}}" />
+        <input name="v_color" value="{{.Color}}" placeholder="mis. Hitam" aria-label="Warna" maxlength="40" />
+        <input name="v_size" value="{{.Size}}" placeholder="mis. M" aria-label="Ukuran" maxlength="40" />
+        <input name="v_stock" value="{{.Stock}}" inputmode="numeric" aria-label="Stok" class="num" />
+        <button type="button" class="btn btn--ghost btn--icon" data-remove-row aria-label="Hapus varian">✕</button>
+      </div>
+      {{end}}
+    </div>
+    <template id="variant-template">
+      <div class="variant-row">
+        <input type="hidden" name="v_id" value="" />
+        <input name="v_color" placeholder="mis. Hitam" aria-label="Warna" maxlength="40" />
+        <input name="v_size" placeholder="mis. M" aria-label="Ukuran" maxlength="40" />
+        <input name="v_stock" value="0" inputmode="numeric" aria-label="Stok" class="num" />
+        <button type="button" class="btn btn--ghost btn--icon" data-remove-row aria-label="Hapus varian">✕</button>
+      </div>
+    </template>
+
+    <div class="actions">
+      <button type="button" class="btn btn--ghost" id="add-variant">＋ Tambah varian</button>
+    </div>
+
+    <details class="generator">
+      <summary>⚡ Buat banyak varian sekaligus</summary>
+      <div class="row">
+        <label class="field">
+          <span>Warna (pisahkan dengan koma)</span>
+          <input id="gen-colors" placeholder="Hitam, Navy, Maroon" />
+        </label>
+        <label class="field">
+          <span>Ukuran (pisahkan dengan koma)</span>
+          <input id="gen-sizes" placeholder="S, M, L, XL" />
+        </label>
+      </div>
+      <div class="actions">
+        {{range $label, $sizes := $f.Presets}}
+        <button type="button" class="btn btn--ghost btn--sm" data-preset="{{$sizes}}">{{$label}}</button>
+        {{end}}
+      </div>
+      <label class="field field--sm">
+        <span>Stok awal tiap varian</span>
+        <input id="gen-stock" value="0" inputmode="numeric" />
+      </label>
+      <button type="button" class="btn btn--primary btn--sm" id="gen-run">Tambahkan kombinasi</button>
+    </details>
+  </section>
+
+  <div class="sticky-actions">
+    <button class="btn btn--primary btn--lg">💾 Simpan</button>
+    <a class="btn btn--ghost" href="/admin/products">Batal</a>
+  </div>
+</form>
+
+{{if not $f.IsNew}}
+<section class="card danger-zone">
+  {{if $p.Active}}
+  <form method="post" action="/admin/products/{{$p.ID}}/archive" data-confirm="Arsipkan produk ini? Produk tidak akan tampil di toko, tapi riwayat pesanan tetap aman.">
+    <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+    <p><strong>Arsipkan produk</strong> — sembunyikan dari toko tanpa menghapus riwayat pesanan.</p>
+    <button class="btn btn--danger">📦 Arsipkan</button>
+  </form>
+  {{else}}
+  <form method="post" action="/admin/products/{{$p.ID}}/restore">
+    <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+    <p><strong>Tampilkan lagi</strong> di toko.</p>
+    <button class="btn btn--primary">↩️ Tampilkan di toko</button>
+  </form>
+  {{end}}
+</section>
+{{end}}
+{{end}}
