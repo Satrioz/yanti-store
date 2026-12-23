@@ -1,0 +1,252 @@
+// Small progressive enhancements. Every page works without this file.
+(function () {
+  // Confirm before destructive submits: <form data-confirm="...">
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    var msg = form.getAttribute("data-confirm");
+    if (msg && !window.confirm(msg)) {
+      e.preventDefault();
+      return;
+    }
+    // Prevent double submits
+    var btn = form.querySelector("button:not([type=button])");
+    if (btn) setTimeout(function () { btn.disabled = true; }, 0);
+  });
+
+  // ── Variant rows ──────────────────────────────────────────────────────
+  var list = document.getElementById("variants");
+  var tpl = document.getElementById("variant-template");
+  if (!list || !tpl) return;
+
+  function addRow(color, size, stock) {
+    var row = tpl.content.firstElementChild.cloneNode(true);
+    row.querySelector('[name="v_color"]').value = color || "";
+    row.querySelector('[name="v_size"]').value = size || "";
+    row.querySelector('[name="v_stock"]').value = stock == null ? "0" : stock;
+    list.appendChild(row);
+    updateTotal();
+    return row;
+  }
+
+  function updateTotal() {
+    var total = 0;
+    list.querySelectorAll('[name="v_stock"]').forEach(function (i) {
+      total += parseInt(i.value, 10) || 0;
+    });
+    var el = document.getElementById("stock-total");
+    if (el) el.textContent = "Total stok: " + total;
+  }
+
+  list.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-remove-row]");
+    if (!btn) return;
+    var rows = list.querySelectorAll(".variant-row");
+    var row = btn.closest(".variant-row");
+    if (rows.length === 1) {
+      // Keep one row: clear it instead.
+      row.querySelectorAll("input:not([type=hidden])").forEach(function (i) { i.value = ""; });
+      row.querySelector('[name="v_stock"]').value = "0";
+    } else {
+      row.remove();
+    }
+    updateTotal();
+  });
+  list.addEventListener("input", updateTotal);
+
+  document.getElementById("add-variant").addEventListener("click", function () {
+    addRow().querySelector('[name="v_color"]').focus();
+  });
+
+  document.querySelectorAll("[data-preset]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.getElementById("gen-sizes").value = b.getAttribute("data-preset").split(",").join(", ");
+    });
+  });
+
+  function split(id) {
+    var parts = document.getElementById(id).value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+    return parts.length ? parts : [""];
+  }
+
+  document.getElementById("gen-run").addEventListener("click", function () {
+    var colors = split("gen-colors");
+    var sizes = split("gen-sizes");
+    var stock = parseInt(document.getElementById("gen-stock").value, 10) || 0;
+    var existing = {};
+    list.querySelectorAll(".variant-row").forEach(function (r) {
+      var c = r.querySelector('[name="v_color"]').value.trim().toLowerCase();
+      var s = r.querySelector('[name="v_size"]').value.trim().toLowerCase();
+      existing[c + "|" + s] = r;
+    });
+    // Drop the single empty starter row.
+    var blank = existing["|"];
+    if (blank && !blank.querySelector('[name="v_id"]').value) blank.remove();
+
+    var added = 0;
+    colors.forEach(function (c) {
+      sizes.forEach(function (s) {
+        if (existing[c.toLowerCase() + "|" + s.toLowerCase()] && !(c === "" && s === "")) return;
+        addRow(c, s, stock);
+        added++;
+      });
+    });
+    if (!list.querySelector(".variant-row")) addRow();
+    updateTotal();
+    alert(added + " varian ditambahkan. Jangan lupa klik Simpan.");
+  });
+
+  // Photo preview
+  var input = document.getElementById("photo-input");
+  var preview = document.getElementById("photo-preview");
+  if (input && preview) {
+    input.addEventListener("change", function () {
+      var f = input.files && input.files[0];
+      if (!f) return;
+      if (f.size > 10 * 1024 * 1024) {
+        alert("Foto terlalu besar (maks. 10 MB).");
+        input.value = "";
+        return;
+      }
+      var name = document.getElementById("photo-name");
+      if (name) name.textContent = f.name;
+      var img = document.createElement("img");
+      img.alt = "Pratinjau foto";
+      img.src = URL.createObjectURL(f);
+      preview.replaceChildren(img);
+    });
+  }
+
+  updateTotal();
+})();
+
+// ── Form produk: kategori ikut jenis, petunjuk brand baru ───────────────────
+(function () {
+  var type = document.getElementById("type-select");
+  var cat = document.getElementById("category-select");
+  if (type && cat) {
+    var syncCategories = function () {
+      var groups = cat.querySelectorAll("optgroup");
+      var firstMatch = null;
+      groups.forEach(function (g) {
+        var match = g.getAttribute("data-type") === type.value;
+        g.disabled = !match;
+        g.hidden = !match;
+        if (match && !firstMatch) firstMatch = g.querySelector("option");
+      });
+      var selected = cat.options[cat.selectedIndex];
+      if (!selected || selected.parentNode.disabled) {
+        if (firstMatch) firstMatch.selected = true;
+      }
+    };
+    type.addEventListener("change", syncCategories);
+    syncCategories();
+  }
+
+  // Brand: kotak isian dengan daftar saran tepat di bawahnya (bukan <datalist>,
+  // yang posisinya diatur browser). Nama yang belum ada boleh diketik.
+  var brand = document.getElementById("brand-input");
+  var hint = document.getElementById("brand-hint");
+  var list = document.getElementById("brand-list");
+  if (brand && hint && list) {
+    var original = hint.textContent;
+    var items = Array.prototype.slice.call(list.querySelectorAll("li[data-name]"));
+    var norm = function (v) { return v.replace(/\s+/g, " ").trim().toLowerCase(); };
+    var active = -1;
+    items.forEach(function (li, i) { li.id = "brand-opt-" + i; });
+
+    var visible = function () {
+      return Array.prototype.filter.call(list.children, function (li) { return !li.hidden; });
+    };
+    var setActive = function (i) {
+      var shown = visible();
+      active = i >= 0 && shown.length ? i % shown.length : -1;
+      items.forEach(function (li) { li.setAttribute("aria-selected", "false"); });
+      if (active >= 0) {
+        shown[active].setAttribute("aria-selected", "true");
+        brand.setAttribute("aria-activedescendant", shown[active].id);
+        shown[active].scrollIntoView({ block: "nearest" });
+      } else {
+        brand.removeAttribute("aria-activedescendant");
+      }
+    };
+    var open = function () {
+      var q = norm(brand.value);
+      // Nama yang sudah persis cocok: tampilkan semua, supaya mudah ganti.
+      var exact = items.some(function (li) { return norm(li.dataset.name) === q; });
+      var filter = q && !exact;
+      // Yang diawali ketikan tampil lebih dulu ("ra" → Rabbani, lalu Nibras).
+      var rank = function (li) { return filter && norm(li.dataset.name).indexOf(q) !== 0 ? 1 : 0; };
+      items.forEach(function (li) {
+        li.hidden = filter && norm(li.dataset.name).indexOf(q) === -1;
+      });
+      items.slice().sort(function (a, b) {
+        return rank(a) - rank(b) || items.indexOf(a) - items.indexOf(b);
+      }).forEach(function (li) { list.appendChild(li); });
+      var any = visible().length > 0;
+      list.hidden = !any;
+      brand.setAttribute("aria-expanded", String(any));
+      setActive(-1);
+      if (any) keepInView();
+    };
+    // Di HP keyboard dan menu bawah bisa menutupi daftar: geser halaman
+    // secukupnya supaya daftar terlihat utuh.
+    var keepInView = function () {
+      setTimeout(function () {
+        if (list.hidden) return;
+        var vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+        var nav = document.querySelector(".nav");
+        var navH = nav && getComputedStyle(nav).position === "fixed" ? nav.offsetHeight : 0;
+        var bottom = list.getBoundingClientRect().bottom + 8;
+        var room = vh - navH;
+        if (bottom > room) {
+          var top = brand.getBoundingClientRect().top - 12;
+          window.scrollBy({ top: Math.min(bottom - room, top), behavior: "smooth" });
+        }
+      }, 300); // tunggu keyboard HP selesai muncul
+    };
+    var close = function () {
+      list.hidden = true;
+      brand.setAttribute("aria-expanded", "false");
+      brand.removeAttribute("aria-activedescendant");
+      active = -1;
+    };
+    var syncHint = function () {
+      var v = brand.value.replace(/\s+/g, " ").trim();
+      var isNew = v !== "" && !items.some(function (li) { return norm(li.dataset.name) === v.toLowerCase(); });
+      hint.textContent = isNew ? hint.getAttribute("data-new").replace("%s", v) : original;
+      hint.classList.toggle("is-new", isNew);
+    };
+    var choose = function (li) {
+      brand.value = li.dataset.name;
+      syncHint();
+      close();
+    };
+
+    brand.addEventListener("input", function () { syncHint(); open(); });
+    brand.addEventListener("focus", open);
+    brand.addEventListener("click", function () { if (list.hidden) open(); });
+    brand.addEventListener("blur", close);
+    brand.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (list.hidden) open();
+        var n = visible().length;
+        if (e.key === "ArrowDown") setActive(active + 1);
+        else setActive(active <= 0 ? n - 1 : active - 1);
+      } else if (e.key === "Enter" && !list.hidden && active >= 0) {
+        e.preventDefault(); // pilih brand, jangan kirim form
+        choose(visible()[active]);
+      } else if (e.key === "Escape" && !list.hidden) {
+        e.preventDefault();
+        close();
+      }
+    });
+    // mousedown, bukan click: supaya kotak isian tidak kehilangan fokus dulu.
+    list.addEventListener("mousedown", function (e) {
+      var li = e.target.closest("li[data-name]");
+      e.preventDefault();
+      if (li) choose(li);
+    });
+    syncHint();
+  }
+})();

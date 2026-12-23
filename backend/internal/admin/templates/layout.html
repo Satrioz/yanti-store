@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>{{.Title}} · Admin Yanti Store</title>
+  <link rel="stylesheet" href="/admin/static/admin.css" />
+  <link rel="icon" href="/assets/icons/icon-192.png" />
+</head>
+<body>
+  {{if .Session}}
+  <header class="topbar">
+    <a class="brand" href="/admin/">🕌 <span>Admin</span></a>
+    <nav class="nav">
+      <a href="/admin/" class="{{if eq .Nav "dashboard"}}active{{end}}"><span class="nav__ico" aria-hidden="true">📊</span><span>Ringkasan</span></a>
+      <a href="/admin/orders" class="{{if eq .Nav "orders"}}active{{end}}"><span class="nav__ico" aria-hidden="true">🧾</span><span>Pesanan</span></a>
+      <a href="/admin/products" class="{{if eq .Nav "products"}}active{{end}}"><span class="nav__ico" aria-hidden="true">👗</span><span>Produk</span></a>
+      <a href="/admin/settings" class="{{if eq .Nav "settings"}}active{{end}}"><span class="nav__ico" aria-hidden="true">⚙️</span><span>Pengaturan</span></a>
+    </nav>
+    <div class="topbar__right">
+      <a href="/" target="_blank" rel="noopener" class="link-muted">Lihat toko ↗</a>
+      <form method="post" action="/admin/logout">
+        <input type="hidden" name="csrf" value="{{.Session.CSRFToken}}" />
+        <button class="btn btn--ghost btn--sm">Keluar</button>
+      </form>
+    </div>
+  </header>
+  {{end}}
+
+  <main class="main">
+    {{range .Warn}}<div class="alert alert--warn">⚠️ {{.}} <a href="/admin/settings">Buka Pengaturan →</a></div>{{end}}
+    {{if .Flash}}<div class="alert alert--ok" role="status">{{.Flash}}</div>{{end}}
+    {{if .Error}}<div class="alert alert--err" role="alert">⚠️ {{.Error}}</div>{{end}}
+    {{template "content" .}}
+  </main>
+
+  <script src="/admin/static/admin.js" defer></script>
+</body>
+</html>

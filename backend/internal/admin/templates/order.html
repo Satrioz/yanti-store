@@ -1,0 +1,74 @@
+{{define "content"}}
+{{$o := .Data.Order}}
+<p><a href="/admin/orders" class="link-muted">← Semua pesanan</a></p>
+<div class="page-head">
+  <h1 class="page-title">Pesanan #{{$o.ID}}</h1>
+  <span class="status status--{{$o.Status}} status--lg">{{statusLabel $o.Status}}</span>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2 class="card__title">Pelanggan</h2>
+    <dl class="dl">
+      <dt>Nama</dt><dd>{{$o.CustomerName}}</dd>
+      <dt>WhatsApp</dt><dd>{{$o.CustomerPhone}}</dd>
+      <dt>Pengiriman</dt><dd>{{deliveryLabel $o.DeliveryMethod}}{{if $o.ZoneName}} — {{$o.ZoneName}}{{end}}</dd>
+      {{if $o.Address}}<dt>Alamat</dt><dd class="pre">{{$o.Address}}</dd>{{end}}
+      <dt>Pembayaran</dt><dd>{{paymentLabel $o.PaymentMethod}}</dd>
+      {{if $o.Note}}<dt>Catatan</dt><dd class="pre">{{$o.Note}}</dd>{{end}}
+      <dt>Dipesan</dt><dd>{{datetime $o.CreatedAt}}</dd>
+    </dl>
+    <a class="btn btn--wa btn--block" href="{{waChat $o.CustomerPhone .Data.Greeting}}" target="_blank" rel="noopener">
+      💬 Chat pelanggan di WhatsApp
+    </a>
+  </section>
+
+  <section class="card">
+    <h2 class="card__title">Ubah status</h2>
+    {{$next := nextStatuses $o.Status}}
+    {{if $next}}
+      {{if eq $o.Status "menunggu"}}
+      <p class="muted small">Stok sedang ditahan untuk pesanan ini. Jika tidak dikonfirmasi,
+        pesanan batal otomatis pada <strong>{{expiresAt $o.CreatedAt}} WIB</strong>.</p>
+      {{end}}
+      <div class="actions">
+      {{range $next}}
+        <form method="post" action="/admin/orders/{{$o.ID}}/status"
+          {{if eq . "batal"}}data-confirm="Batalkan pesanan #{{$o.ID}}? Stok akan dikembalikan."{{end}}>
+          <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+          <input type="hidden" name="status" value="{{.}}" />
+          <button class="btn {{if eq . "batal"}}btn--danger{{else}}btn--primary{{end}}">
+            {{if eq . "dikonfirmasi"}}✅ Konfirmasi pesanan{{else if eq . "dikirim"}}🚚 Tandai dikirim / siap diambil{{else if eq . "selesai"}}🎉 Tandai selesai{{else}}✕ Batalkan{{end}}
+          </button>
+        </form>
+      {{end}}
+      </div>
+    {{else}}
+      <p class="muted">Pesanan sudah {{statusLabel $o.Status | printf "%s"}}. Status tidak bisa diubah lagi.</p>
+    {{end}}
+  </section>
+</div>
+
+<section class="card">
+  <h2 class="card__title">Produk</h2>
+  <table class="table">
+    <thead><tr><th>Produk</th><th>Varian</th><th class="num">Harga</th><th class="num">Jml</th><th class="num">Subtotal</th></tr></thead>
+    <tbody>
+      {{range $o.Items}}
+      <tr>
+        <td>{{.Emoji}} {{if .ProductID}}<a href="/admin/products/{{.ProductID}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</td>
+        <td>{{with variantLabel .Color .Size}}{{.}}{{else}}—{{end}}</td>
+        <td class="num">{{rupiah .Price}}</td>
+        <td class="num">{{.Qty}}</td>
+        <td class="num">{{rupiah .Subtotal}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+    <tfoot>
+      <tr><td colspan="4">Subtotal</td><td class="num">{{rupiah $o.Subtotal}}</td></tr>
+      <tr><td colspan="4">Ongkir</td><td class="num">{{if eq $o.DeliveryMethod "luar"}}dikonfirmasi via WA{{else}}{{rupiah $o.ShippingFee}}{{end}}</td></tr>
+      <tr class="total"><td colspan="4">Total</td><td class="num">{{rupiah $o.Total}}</td></tr>
+    </tfoot>
+  </table>
+</section>
+{{end}}

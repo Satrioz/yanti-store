@@ -3,8 +3,8 @@ const ShopView = (() => {
 
   function init() {
     const params = new URLSearchParams(window.location.search);
-    const type = params.get("type") || "semua";
-    _apply(type);
+    const type = params.get("type");
+    _apply(["fashion", "beauty"].includes(type) ? type : "semua");
   }
 
   function setType(type, el) {
@@ -51,25 +51,10 @@ const ShopView = (() => {
       .getElementById("bn-beauty")
       ?.classList.toggle("active", type === "beauty");
 
-    // Pilih kategori & brand sesuai tipe
-    const cats =
-      type === "beauty"
-        ? BEAUTY_CATEGORIES
-        : type === "fashion"
-          ? FASHION_CATEGORIES
-          : FASHION_CATEGORIES; // semua → default fashion cats
-
-    const brnds =
-      type === "beauty"
-        ? BEAUTY_BRANDS
-        : type === "fashion"
-          ? FASHION_BRANDS
-          : BRANDS; // semua → semua brand
-
-    // Set type di filter lalu reset & render
+    // Set type di filter lalu reset & render (kategori/brand mengikuti tab)
     FilterView.setType(type);
     FilterView.reset();
-    FilterView.render(cats, brnds);
+    FilterView.render();
 
     // Render price slider
     UIUtils.setHtml(
@@ -82,13 +67,56 @@ const ShopView = (() => {
   }
 
   function resetFilter() {
-    const cats =
-      _activeType === "beauty" ? BEAUTY_CATEGORIES : FASHION_CATEGORIES;
-    const brnds = _activeType === "beauty" ? BEAUTY_BRANDS : FASHION_BRANDS;
-    FilterView.setType(_activeType);
-    FilterView.reset();
-    FilterView.render(cats, brnds);
+    _apply(_activeType);
   }
 
   return Object.freeze({ init, setType, resetFilter });
+})();
+
+// ── FilterSheet ───────────────────────────────────────────────────────────────
+// Di HP, brand & harga ada di panel bawah supaya produk langsung terlihat.
+// Di layar lebar panel ini tampil biasa (CSS), fungsi di sini tidak berefek.
+
+const FilterSheet = (() => {
+  let _opener = null;
+
+  function open() {
+    _opener = document.activeElement;
+    document.body.classList.add("filter-open");
+    // Tunggu panel tampil (visibility) dulu, baru pindahkan fokus ke dalamnya.
+    setTimeout(
+      () => document.querySelector("#filter-sheet .filter-sheet__close")?.focus(),
+      50,
+    );
+  }
+
+  function close() {
+    if (!document.body.classList.contains("filter-open")) return;
+    document.body.classList.remove("filter-open");
+    _opener?.focus?.();
+  }
+
+  /** Dipanggil setiap daftar produk dirender ulang. */
+  function update(filter, count) {
+    const active =
+      (filter.brand !== "semua" ? 1 : 0) +
+      (filter.priceMin !== PRICE_RANGE.min || filter.priceMax !== PRICE_RANGE.max
+        ? 1
+        : 0);
+    const badge = document.getElementById("filter-count-badge");
+    if (badge) {
+      badge.textContent = String(active);
+      badge.classList.toggle("hidden", active === 0);
+    }
+    UIUtils.setText(
+      "filter-sheet-apply",
+      count === 0 ? "Tidak ada produk" : `Lihat ${count} produk`,
+    );
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") close();
+  });
+
+  return Object.freeze({ open, close, update });
 })();

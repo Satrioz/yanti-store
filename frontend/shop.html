@@ -4,14 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Yanti Store — Semua Produk</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="preload" href="assets/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/playfair-display-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/css/style.css" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#c084b0" />
+    <link rel="icon" href="assets/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
   </head>
   <body>
     <!-- NAVBAR -->
@@ -93,20 +92,48 @@
     <!-- FILTER ROW -->
     <div class="shop-filter-row">
       <div class="shop-filter-row__inner">
-        <!-- Kategori -->
-        <div>
+        <!-- Kategori: di HP jadi satu baris yang bisa digeser -->
+        <div class="filter-cat">
           <p class="shop-filter-label">📂 Kategori</p>
           <div class="pills" id="category-pills"></div>
         </div>
 
-        <!-- Brand -->
-        <div>
-          <p class="shop-filter-label">🏷️ Brand</p>
-          <div class="pills" id="brand-pills"></div>
+        <!-- Brand + harga: di HP pindah ke panel bawah (tombol "Filter") -->
+        <div class="filter-sheet-overlay" onclick="FilterSheet.close()"></div>
+        <div
+          class="filter-sheet"
+          id="filter-sheet"
+          role="dialog"
+          aria-labelledby="filter-sheet-title"
+        >
+          <div class="filter-sheet__head">
+            <h3 class="filter-sheet__title" id="filter-sheet-title">Filter</h3>
+            <button
+              class="filter-sheet__close"
+              onclick="FilterSheet.close()"
+              aria-label="Tutup filter"
+            >
+              ✕
+            </button>
+          </div>
+          <div>
+            <p class="shop-filter-label">🏷️ Brand</p>
+            <div class="pills" id="brand-pills"></div>
+          </div>
+          <div id="price-range-wrap"></div>
+          <div class="filter-sheet__foot">
+            <button class="btn-outline" onclick="ShopView.resetFilter()">
+              Reset
+            </button>
+            <button
+              class="btn-primary"
+              id="filter-sheet-apply"
+              onclick="FilterSheet.close()"
+            >
+              Lihat produk
+            </button>
+          </div>
         </div>
-
-        <!-- Price range slider -->
-        <div id="price-range-wrap"></div>
       </div>
     </div>
 
@@ -123,9 +150,15 @@
             ✕ Reset
           </button>
         </div>
-        <div
-          style="display: flex; align-items: center; gap: 8px; flex-shrink: 0"
-        >
+        <div class="sort-controls">
+          <button
+            class="filter-open-btn"
+            onclick="FilterSheet.open()"
+            aria-controls="filter-sheet"
+          >
+            ⚙️ Filter
+            <span class="filter-open-btn__badge hidden" id="filter-count-badge"></span>
+          </button>
           <span class="filter-bar__count" id="result-count"></span>
           <select
             class="sort-select"
@@ -147,20 +180,25 @@
           <p style="font-size: 0.82rem; color: var(--mid); margin-top: 6px">
             Coba ubah filter atau kata kunci
           </p>
+          <button class="btn-outline empty-state__btn" onclick="ShopView.resetFilter()">
+            Hapus pencarian &amp; filter
+          </button>
         </div>
       </div>
     </section>
 
     <!-- FOOTER -->
     <footer class="footer">
-      <p class="footer__brand">🕌 Yanti Store</p>
+      <p class="footer__brand">🕌 <span data-store="name">Yanti Store</span></p>
       <p>
-        Lampung, Indonesia &nbsp;|&nbsp; WA:
-        <a class="footer__link" href="https://wa.me/6281234567890"
-          >0812-XXXX-XXXX</a
-        >
+        <span data-store="address">Lampung, Indonesia</span> &nbsp;|&nbsp; WA:
+        <a class="footer__link" id="footer-wa" href="#" target="_blank" rel="noopener"
+          data-store="wa">-</a>
       </p>
-      <p class="footer__copy">© 2025 Yanti Store. Semua hak dilindungi.</p>
+      <p class="footer__copy">
+        © <span id="footer-year">2026</span> <span data-store="name">Yanti Store</span>.
+        Semua hak dilindungi.
+      </p>
     </footer>
 
     <!-- CART -->
@@ -172,7 +210,7 @@
     <aside class="cart-sidebar" id="cart-sidebar">
       <div class="cart-sidebar__header">
         <h3 class="cart-sidebar__title">🛍️ Keranjang</h3>
-        <button class="cart-sidebar__close" onclick="CartView.close()">
+        <button class="cart-sidebar__close" onclick="CartView.close()" aria-label="Tutup keranjang">
           ✕
         </button>
       </div>
@@ -228,14 +266,48 @@
             autocomplete="tel"
           />
         </div>
-        <div class="form-group">
-          <label class="form-label" for="order-address"
+        <fieldset class="form-group choice-group">
+          <legend class="form-label">Pengiriman</legend>
+          <label class="choice">
+            <input type="radio" name="order-delivery" value="ambil" checked
+              onchange="OrderView.refresh()" />
+            <span>🏪 Ambil di toko <small>Gratis</small></span>
+          </label>
+          <label class="choice" id="choice-antar">
+            <input type="radio" name="order-delivery" value="antar"
+              onchange="OrderView.refresh()" />
+            <span>🛵 Diantar ke rumah <small>sekitar toko</small></span>
+          </label>
+          <select class="form-input hidden" id="order-zone" aria-label="Pilih zona pengiriman"
+            onchange="OrderView.refresh()"></select>
+          <label class="choice">
+            <input type="radio" name="order-delivery" value="luar"
+              onchange="OrderView.refresh()" />
+            <span>📦 Luar daerah <small>ongkir dikonfirmasi via WA</small></span>
+          </label>
+        </fieldset>
+        <fieldset class="form-group choice-group">
+          <legend class="form-label">Pembayaran</legend>
+          <label class="choice" id="choice-cod">
+            <input type="radio" name="order-payment" value="cod" checked
+              onchange="OrderView.refresh()" />
+            <span>💵 Bayar di tempat (COD)</span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="order-payment" value="transfer"
+              onchange="OrderView.refresh()" />
+            <span>🏦 Transfer / QRIS <small>info rekening dikirim setelah pesan</small></span>
+          </label>
+        </fieldset>
+        <div class="form-group" id="order-address-group">
+          <label class="form-label" for="order-address" id="order-address-label"
             >Alamat Pengiriman</label
           >
           <textarea
             class="form-input"
             id="order-address"
             rows="3"
+            autocomplete="street-address"
             placeholder="Jl. Contoh No.1, Kecamatan, Kota"
           ></textarea>
         </div>
@@ -251,6 +323,7 @@
         <div class="modal-actions">
           <button
             class="btn-primary btn-primary--green btn-primary--full"
+            id="order-submit-btn"
             onclick="OrderView.submit()"
           >
             📲 Pesan via WhatsApp
@@ -305,11 +378,23 @@
     <aside class="cart-sidebar" id="wishlist-sidebar">
       <div class="cart-sidebar__header">
         <h3 class="cart-sidebar__title">❤️ Wishlist</h3>
-        <button class="cart-sidebar__close" onclick="WishlistView.close()">
+        <button class="cart-sidebar__close" onclick="WishlistView.close()" aria-label="Tutup wishlist">
           ✕
         </button>
       </div>
       <div class="cart-sidebar__body" id="wishlist-items-list"></div>
+      <div class="cart-sidebar__footer hidden" id="wishlist-footer">
+        <p class="wishlist-footer__hint">
+          Kirim ke chat Anda sendiri supaya daftar ini tidak hilang saat ganti HP,
+          atau bagikan ke keluarga.
+        </p>
+        <button
+          class="btn-primary btn-primary--green btn-primary--full"
+          onclick="WishlistView.share()"
+        >
+          📲 Simpan ke WhatsApp
+        </button>
+      </div>
     </aside>
 
     <!-- TOAST -->
@@ -365,6 +450,7 @@
     <script src="src/models/models.js"></script>
     <script src="src/repositories/product.repository.js"></script>
     <script src="src/services/product.service.js"></script>
+    <script src="src/services/store.service.js"></script>
     <script src="src/services/cart.service.js"></script>
     <script src="src/services/order.service.js"></script>
     <script src="src/services/wishlist.service.js"></script>
@@ -373,6 +459,7 @@
     <script src="src/ui/components/components.js"></script>
     <script src="src/ui/views/views.js"></script>
     <script src="src/ui/views/shop.view.js"></script>
+    <script src="src/common.js"></script>
     <script src="src/shop.js"></script>
   </body>
 </html>

@@ -1,135 +1,93 @@
-# Yanti Store v 0.1
+# 🕌 Yanti Store
 
-> **⚠️ Status: Beta** — Aplikasi ini masih dalam tahap pengembangan aktif. Beberapa fitur masih belum tersedia (lihat roadmap di bawah).
+**Toko online fashion muslim & kosmetik halal untuk warga Desa Sidorejo, Lampung Timur, dan sekitarnya.**
 
-Yanti Store adalah aplikasi toko online fashion muslim dan kosmetik untuk menunjang kebutuhan belanja online masyarakat desa Sidorejo Lampung Timur.
+Pilih produk di HP, lalu pesan lewat WhatsApp. Tidak perlu daftar akun, tidak perlu
+instal aplikasi, dan bisa bayar di tempat (COD).
 
----
+> **Status: Beta (v0.2)** — sudah bisa dipakai, masih terus disempurnakan.
 
-## ✨ Fitur yang Sudah Ada
-
-### Frontend
-- 🏠 **Homepage** — Featured section Fashion & Kosmetik
-- 👗 **Halaman Shop** — Tab Fashion / Kosmetik / Semua dengan filter & sort
-- 🔍 **Filter & Sort** — Filter kategori, brand, dan urutkan harga/nama
-- 🛍️ **Keranjang Belanja** — Tambah, kurangi, pilih & hapus item
-- ❤️ **Wishlist** — Simpan produk favorit (tersimpan di localStorage)
-- 📦 **Detail Produk** — Stok, pilih warna & ukuran
-- 📲 **Order via WhatsApp** — Pesan langsung dikirim ke WA pemilik toko
-- 📱 **Mobile Friendly** — Bottom navigation, bottom sheet modals
-- 🔔 **Toast Notification** — Feedback aksi pengguna
-- ⬆️ **Back to Top** — Tombol kembali ke atas
-
-### Backend (Go)
-- `GET  /api/v1/products` — Ambil semua produk
-- `GET  /api/v1/products/:id` — Ambil produk by ID
-- `POST /api/v1/orders` — Simpan pesanan
-- `GET  /api/v1/orders/:id` — Ambil pesanan by ID
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/beranda.png" width="180" alt="Beranda toko" /><br /><sub>Beranda</sub></td>
+    <td align="center"><img src="docs/screenshots/produk.png" width="180" alt="Detail produk dengan pilihan warna dan ukuran" /><br /><sub>Pilih warna & ukuran</sub></td>
+    <td align="center"><img src="docs/screenshots/pesan.png" width="180" alt="Form pesanan" /><br /><sub>Pesan lewat WhatsApp</sub></td>
+    <td align="center"><img src="docs/screenshots/admin.png" width="180" alt="Panel admin pemilik toko" /><br /><sub>Panel pemilik toko</sub></td>
+  </tr>
+</table>
 
 ---
 
-## ⚠️ Keterbatasan Beta
+## 🛍️ Cara belanja
 
-Fitur-fitur berikut **belum tersedia** dan sedang dalam roadmap pengembangan:
+1. **Buka toko** di browser HP.
+2. **Pilih produk**, lalu pilih warna dan ukuran. Stok tiap varian langsung terlihat.
+3. **Masukkan ke keranjang**, lalu tekan **Lanjut Pesan**.
+4. **Isi nama & nomor WhatsApp**, pilih cara terima barang dan cara bayar.
+5. Tekan **Pesan via WhatsApp**. Pesanan Anda terkirim ke WA toko, dan admin akan
+   membalas untuk konfirmasi.
 
-| Fitur | Status |
+| Cara terima barang | Ongkir |
 |---|---|
-| 🗄️ Database (PostgreSQL/MySQL) | ❌ Belum — data masih in-memory (hilang saat server restart) |
-| 👤 Admin Panel | ❌ Belum — tambah/edit/hapus produk harus lewat kode |
-| 📊 Statistik & Dashboard | ❌ Belum |
-| 🔐 Autentikasi Admin | ❌ Belum |
-| 🖼️ Upload Foto Produk | ❌ Belum — masih pakai emoji |
-| 💳 Payment Gateway | ❌ Belum — order via WhatsApp saja |
-| 📦 Manajemen Stok | ❌ Belum — stok hardcoded |
-| 🔔 Notifikasi Order | ❌ Belum |
-| 📍 Tracking Pengiriman | ❌ Belum |
+| 🏪 Ambil di toko | Gratis |
+| 🛵 Diantar ke rumah (sekitar toko) | Sesuai zona, tampil sebelum pesan |
+| 📦 Luar daerah | Dikonfirmasi lewat WA |
 
----
-
-## 🛠️ Tech Stack
-
-| Layer | Teknologi |
+| Cara bayar | Keterangan |
 |---|---|
-| Frontend | HTML5, CSS3, Tailwind CSS (CDN), Vanilla JavaScript ES6+ |
-| Backend | Go (Golang) |
-| Arsitektur | Layered Architecture (Config → Models → Repository → Service → UI) |
-| Database | In-memory (sementara) |
-| Order | WhatsApp API (deep-link) |
+| 💵 Bayar di tempat (COD) | Untuk ambil di toko & diantar |
+| 🏦 Transfer / QRIS | Info rekening tampil setelah pesan |
 
 ---
 
-## 📁 Struktur Project
+## ✨ Yang bisa dilakukan pembeli
 
-```
-yanti-store/
-├── backend/                          ← Go REST API
-│   ├── cmd/server/main.go            ← Entry point
-│   ├── internal/
-│   │   ├── config/config.go          ← Konfigurasi app
-│   │   ├── domain/product.go         ← Struct domain (Product, Order)
-│   │   ├── handler/                  ← HTTP handlers
-│   │   │   ├── product_handler.go
-│   │   │   ├── order_handler.go
-│   │   │   └── response.go
-│   │   ├── repository/               ← Data access layer
-│   │   │   ├── product_repo.go       ← In-memory product store
-│   │   │   └── order_repo.go         ← In-memory order store
-│   │   └── service/                  ← Business logic
-│   │       ├── product_service.go
-│   │       └── order_service.go
-│   └── go.mod
-│
-└── frontend/                         ← Vanilla JS SPA
-    ├── index.html                    ← Homepage
-    ├── shop.html                     ← Halaman semua produk
-    ├── assets/css/style.css          ← Global stylesheet
-    └── src/
-        ├── config/app.config.js      ← Konfigurasi (API URL, WA number)
-        ├── constants/app.constants.js← Enum kategori, brand, ukuran
-        ├── models/models.js          ← Factory functions domain
-        ├── repositories/             ← Data access (mock / API)
-        ├── services/                 ← Business logic
-        │   ├── product.service.js
-        │   ├── cart.service.js
-        │   ├── order.service.js
-        │   ├── wishlist.service.js
-        │   └── confirm.service.js
-        ├── utils/ui.utils.js         ← Helper DOM & formatter
-        ├── ui/
-        │   ├── components/           ← Pure HTML template builders
-        │   └── views/                ← View logic per region
-        ├── app.js                    ← Entry point homepage
-        └── shop.js                   ← Entry point shop page
-```
+- 🔎 **Cari & saring produk**: Fashion atau Kosmetik, kategori, brand (Rabbani, Nibras, Wardah, dan lainnya), dan harga.
+- 👗 **Lihat stok per warna & ukuran**: varian yang habis dicoret, jadi tidak salah pesan.
+- 🛒 **Keranjang tersimpan di HP**: tidak hilang walau browser ditutup.
+- ❤️ **Wishlist**: simpan produk incaran. Tekan **Simpan ke WhatsApp** supaya daftarnya bisa
+  dibuka lagi di HP lain, atau dibagikan ke keluarga.
+- 🔗 **Bagikan produk ke grup WA**: link-nya tampil lengkap dengan foto, nama, dan harga.
+- 📱 **Pasang di layar HP** seperti aplikasi, dan tetap bisa dibuka saat sinyal hilang.
+
+## 🧑‍💼 Yang bisa dilakukan pemilik toko
+
+Semua dari HP, lewat panel admin:
+
+- 📊 **Ringkasan**: omzet bulan ini, grafik 6 bulan, produk terlaris, stok yang menipis.
+- 🧾 **Pesanan**: konfirmasi, kirim, selesai, atau batal, dengan tombol chat pelanggan.
+  Pesanan yang tidak dikonfirmasi dalam 24 jam **batal otomatis** dan stoknya kembali.
+- 👗 **Produk**: tambah dan ubah produk, unggah foto, atur stok tiap warna & ukuran.
+- 🏷️ **Brand & Kategori**: brand baru cukup diketik saat menambah produk. Nama, warna label,
+  dan kategori bisa dirapikan di satu halaman.
+- ⚙️ **Pengaturan**: nomor WA toko, alamat, jam buka, Google Maps, info rekening, zona ongkir.
+
+## 🔒 Privasi & keamanan
+
+- Pembeli **tidak perlu membuat akun**. Data yang diminta hanya nama, nomor WA, dan alamat
+  (bila diantar), dan hanya bisa dilihat pemilik toko.
+- Data lokasi (GPS) di foto produk otomatis dihapus saat diunggah.
+- Panel admin dilindungi password, dan data toko di-backup otomatis setiap hari.
 
 ---
 
-## 🗺️ Roadmap
+## 🗺️ Rencana berikutnya
 
-### v0.2 — Database Integration
-- [ ] Koneksi PostgreSQL dengan `pgx`
-- [ ] Migration schema produk & order
-- [ ] Repository layer untuk DB
-
-### v0.3 — Admin Panel
-- [ ] Halaman admin (tambah/edit/hapus produk)
-- [ ] Upload foto produk
-- [ ] JWT Authentication untuk admin
-
-### v0.4 — Enhanced Features
-- [ ] Dashboard statistik penjualan
-- [ ] Manajemen stok real-time
-- [ ] Notifikasi order (email/WA Business API)
-- [ ] Filter harga (range slider)
-
-### v0.5 — Production Ready
-- [ ] Payment Gateway (Midtrans / QRIS)
-- [ ] Tracking pengiriman
-- [ ] PWA (Progressive Web App)
-- [ ] SEO optimization
+- 🔔 Notifikasi pesanan baru ke HP pemilik toko
+- 🖼️ Beberapa foto per produk
+- 🏷️ Harga coret untuk promo
+- 💳 Pembayaran online (QRIS otomatis)
+- 🚚 Lacak pengiriman
+- 💄 Coba warna lipstik di wajah lewat kamera HP
 
 ---
 
+## 👩‍💻 Untuk developer
+
+Cara menjalankan, struktur kode, dan aturan kontribusi ada di
+**[docs/DEVELOPER.md](docs/DEVELOPER.md)**, dan rencana pekerjaannya di
+**[docs/ROADMAP.md](docs/ROADMAP.md)**.
+Panduan menaruh toko online ada di **[deploy/DEPLOY.md](deploy/DEPLOY.md)**.
 
 ---
 

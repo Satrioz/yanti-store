@@ -1,0 +1,85 @@
+{{define "content"}}
+{{$s := .Data.Stats}}
+<h1 class="page-title">Ringkasan</h1>
+
+{{if .Data.Pending}}
+<a class="alert alert--info alert--link" href="/admin/orders?status=menunggu">
+  🔔 Ada <strong>{{.Data.Pending}} pesanan menunggu</strong> konfirmasi. Pesanan yang
+  tidak dikonfirmasi dalam 24 jam dibatalkan otomatis dan stoknya dikembalikan. →
+</a>
+{{end}}
+
+<div class="stats">
+  <div class="card stat">
+    <p class="stat__label">Omzet bulan ini</p>
+    <p class="stat__value">{{rupiah $s.MonthRevenue}}</p>
+    <p class="stat__sub">{{$s.MonthOrders}} pesanan</p>
+  </div>
+  <a class="card stat" href="/admin/orders?status=menunggu">
+    <p class="stat__label">Menunggu konfirmasi</p>
+    <p class="stat__value">{{.Data.Pending}}</p>
+    <p class="stat__sub">lihat pesanan →</p>
+  </a>
+  <a class="card stat" href="/admin/orders?status=dikonfirmasi">
+    <p class="stat__label">Perlu dikirim</p>
+    <p class="stat__value">{{.Data.Confirmed}}</p>
+    <p class="stat__sub">sudah dikonfirmasi →</p>
+  </a>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2 class="card__title">Omzet 6 bulan terakhir</h2>
+    <p class="muted small">Dihitung dari pesanan dikonfirmasi, dikirim, dan selesai.</p>
+    <div class="bars">
+      {{range $s.Monthly}}
+      <div class="bars__col" title="{{rupiah .Revenue}} · {{.Orders}} pesanan">
+        <span class="bars__value">{{if .Revenue}}{{rupiah .Revenue}}{{end}}</span>
+        <div class="bars__bar" style="height: {{pct .Revenue $.Data.MaxRevenue}}%"></div>
+        <span class="bars__label">{{monthLabel .Month}}</span>
+      </div>
+      {{end}}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="card__title">Produk terlaris (90 hari)</h2>
+    {{if $s.TopProducts}}
+    <table class="table">
+      <thead><tr><th>Produk</th><th class="num">Terjual</th><th class="num">Omzet</th></tr></thead>
+      <tbody>
+        {{range $s.TopProducts}}
+        <tr>
+          <td>{{if .ProductID}}<a href="/admin/products/{{.ProductID}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</td>
+          <td class="num">{{.Qty}}</td>
+          <td class="num">{{rupiah .Revenue}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    {{else}}
+    <p class="empty">Belum ada penjualan.</p>
+    {{end}}
+  </section>
+</div>
+
+<section class="card">
+  <h2 class="card__title">Stok menipis (≤ 2)</h2>
+  {{if $s.LowStock}}
+  <table class="table">
+    <thead><tr><th>Produk</th><th>Varian</th><th class="num">Sisa</th></tr></thead>
+    <tbody>
+      {{range $s.LowStock}}
+      <tr>
+        <td><a href="/admin/products/{{.ProductID}}">{{.Name}}</a></td>
+        <td>{{if .Variant}}{{.Variant}}{{else}}—{{end}}</td>
+        <td class="num"><span class="pill {{if eq .Stock 0}}pill--red{{else}}pill--amber{{end}}">{{.Stock}}</span></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="empty">Semua stok aman 👍</p>
+  {{end}}
+</section>
+{{end}}

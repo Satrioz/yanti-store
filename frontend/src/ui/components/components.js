@@ -1,23 +1,28 @@
+// Aturan: setiap nilai dinamis yang masuk ke HTML wajib lewat esc().
+// Jangan menaruh string data di dalam atribut onclick. Simpan di data-*
+// lalu baca lewat this.dataset / this.closest(...).dataset.
+
 const Components = (() => {
   // ── Filter pills ──────────────────────────────────────────────────────────
 
-  function categoryPills(cats, activeId, onClickFn) {
+  function categoryPills(cats, activeId) {
     return cats
       .map(
         (c) => `
-      <button class="pill ${c.id === activeId ? "active" : ""}"
-        onclick="${onClickFn}('${c.id}', this)">${c.label}</button>
+      <button class="pill ${c.id === activeId ? "active" : ""}" data-id="${esc(c.id)}"
+        onclick="FilterView.setCategory(this.dataset.id, this)">${esc(c.label)}</button>
     `,
       )
       .join("");
   }
 
-  function brandPills(brnds, activeId, onClickFn) {
+  function brandPills(brnds, activeId) {
     return brnds
       .map(
         (b) => `
-      <button class="pill brand-pill brand-pill--${b.id} ${b.id === activeId ? "active" : ""}"
-        onclick="${onClickFn}('${b.id}', this)">${b.label}</button>
+      <button class="pill brand-pill ${b.id === activeId ? "active" : ""}"
+        data-id="${esc(b.id)}"${/^#[0-9a-f]{6}$/i.test(b.color || "") ? ` style="--brand:${b.color}"` : ""}
+        onclick="FilterView.setBrand(this.dataset.id, this)">${esc(b.label)}</button>
     `,
       )
       .join("");
@@ -26,16 +31,41 @@ const Components = (() => {
   function sortOptions(activeId) {
     return SORT_OPTIONS.map(
       (s) => `
-      <option value="${s.id}" ${s.id === activeId ? "selected" : ""}>${s.label}</option>
+      <option value="${esc(s.id)}" ${s.id === activeId ? "selected" : ""}>${esc(s.label)}</option>
     `,
     ).join("");
+  }
+
+  // ── Shared bits ───────────────────────────────────────────────────────────
+
+  function _brandTag(product) {
+    const brand = ProductService.getBrandMeta(product);
+    if (!/^#[0-9a-f]{6}$/i.test(brand.color || "") || product.brand === "lainnya")
+      return "";
+    return `<span class="product-card__brand"
+      style="color:${brand.color};background:${brand.color}18">${esc(brand.label)}</span>`;
+  }
+
+  function _badge(product, inline = false) {
+    if (!product.badge) return "";
+    const style = inline ? ` style="position:static;display:inline-block"` : "";
+    return `<span class="product-card__badge"${style}>${esc(product.badge)}</span>`;
+  }
+
+  function _variantText(item, sep) {
+    return [item.color, item.size].filter(Boolean).join(sep);
+  }
+
+  /** Foto produk (thumbnail) bila ada, kalau tidak emoji. */
+  function _media(item, { full = false } = {}) {
+    const src = full ? item.image || item.thumb : item.thumb;
+    if (!src) return esc(item.emoji);
+    return `<img src="${esc(src)}" alt="${esc(item.name)}" loading="lazy" decoding="async" class="media-img" />`;
   }
 
   // ── Product card ──────────────────────────────────────────────────────────
 
   function productCard(product) {
-    const brand = ProductService.getBrandMeta(product);
-    const showBrand = brand.color && product.brand !== "lainnya";
     const isWish = WishlistService.has(product.id);
     const shortDesc =
       product.desc.length > 62
@@ -44,22 +74,17 @@ const Components = (() => {
 
     return `
       <div class="product-card fade-in-up" onclick="ProductModalView.open(${product.id})">
-        ${product.badge ? `<div class="product-card__badge">${product.badge}</div>` : ""}
+        ${product.badge ? `<div class="product-card__badge">${esc(product.badge)}</div>` : ""}
         <div class="product-card__wish-btn" onclick="event.stopPropagation()">
           ${_wishBtn(product.id, isWish)}
         </div>
         <div class="product-card__img ${product.type === "beauty" ? "product-card__img--beauty" : ""}">
-          ${product.emoji}
+          ${_media(product)}
         </div>
         <div class="product-card__body">
-          ${
-            showBrand
-              ? `<span class="product-card__brand"
-            style="color:${brand.color};background:${brand.color}18">${brand.label}</span>`
-              : ""
-          }
-          <h3 class="product-card__name">${product.name}</h3>
-          <p class="product-card__desc">${shortDesc}</p>
+          ${_brandTag(product)}
+          <h3 class="product-card__name">${esc(product.name)}</h3>
+          <p class="product-card__desc">${esc(shortDesc)}</p>
           <p class="product-card__price">${formatRp(product.price)}</p>
           <button class="btn-add-cart"
             onclick="event.stopPropagation(); ProductModalView.open(${product.id})">
@@ -71,58 +96,56 @@ const Components = (() => {
 
   // ── Product modal ─────────────────────────────────────────────────────────
 
-  function productModalBody(product, sizes, colors) {
-    const brand = ProductService.getBrandMeta(product);
-    const showBrand = brand.color && product.brand !== "lainnya";
+  /**
+   * Isi modal produk. Pilihan warna & ukuran diambil dari varian produk;
+   * ProductModalView mengatur mana yang aktif/nonaktif sesuai stok.
+   */
+  function productModalBody(product) {
     const isWish = WishlistService.has(product.id);
-    const outOfStock = product.stock === 0;
+    const colors = [...new Set(product.variants.map((v) => v.color))].filter(Boolean);
+    const sizes = [...new Set(product.variants.map((v) => v.size))].filter(Boolean);
 
-    const colorBtns = colors
-      .map(
-        (c, i) => `
-      <button class="option-btn ${i === 0 ? "active" : ""}"
-        onclick="ProductModalView.selectOption(this,'color')"
-        data-value="${c}">${c}</button>`,
-      )
-      .join("");
+    const optionBtns = (values, group) =>
+      values
+        .map(
+          (v) => `
+      <button type="button" class="option-btn" data-group="${group}" data-value="${esc(v)}"
+        onclick="ProductModalView.selectOption(this)">${esc(v)}</button>`,
+        )
+        .join("");
 
-    const sizeBtns = sizes
-      .map(
-        (s, i) => `
-      <button class="option-btn ${i === 0 ? "active" : ""}"
-        onclick="ProductModalView.selectOption(this,'size')"
-        data-value="${s}">${s}</button>`,
-      )
-      .join("");
+    const section = (label, values, group) =>
+      values.length
+        ? `<div class="pmodal__section">
+          <p class="pmodal__section-label">${label}</p>
+          <div class="option-group" id="${group}-group">${optionBtns(values, group)}</div>
+        </div>`
+        : "";
 
     return `
       <div class="pmodal__close-btn">
-        <span class="pmodal__close-title">${product.name}</span>
-        <button class="pmodal__close" onclick="ProductModalView.close()">✕</button>
+        <span class="pmodal__close-title">${esc(product.name)}</span>
+        <button class="pmodal__close" onclick="ProductModalView.close()" aria-label="Tutup">✕</button>
       </div>
-      <div class="pmodal__img ${product.type === "beauty" ? "pmodal__img--beauty" : ""}">${product.emoji}</div>
+      <div class="pmodal__img ${product.image ? "pmodal__img--photo" : ""} ${product.type === "beauty" ? "pmodal__img--beauty" : ""}">${_media(product, { full: true })}</div>
       <div class="pmodal__body">
         <div class="pmodal__meta">
-          ${product.badge ? `<span class="product-card__badge" style="position:static;display:inline-block;margin-right:6px">${product.badge}</span>` : ""}
-          ${showBrand ? `<span class="product-card__brand" style="color:${brand.color};background:${brand.color}18">${brand.label}</span>` : ""}
+          ${product.badge ? `<span class="product-card__badge" style="position:static;display:inline-block;margin-right:6px">${esc(product.badge)}</span>` : ""}
+          ${_brandTag(product)}
         </div>
-        <h2 class="pmodal__name">${product.name}</h2>
+        <h2 class="pmodal__name">${esc(product.name)}</h2>
         <p class="pmodal__price">${formatRp(product.price)}</p>
-        ${_stockBadge(product.stock)}
-        <p class="pmodal__desc">${product.desc}</p>
-        <div class="pmodal__section">
-          <p class="pmodal__section-label">Pilih Warna</p>
-          <div class="option-group" id="color-group">${colorBtns}</div>
-        </div>
-        <div class="pmodal__section">
-          <p class="pmodal__section-label">Pilih Ukuran</p>
-          <div class="option-group" id="size-group">${sizeBtns}</div>
-        </div>
+        <div id="pmodal-stock">${stockBadge(product.stock)}</div>
+        <p class="pmodal__desc">${esc(product.desc)}</p>
+        ${section("Pilih Warna", colors, "color")}
+        ${section("Pilih Ukuran", sizes, "size")}
+        <button type="button" class="pmodal__share" onclick="ProductModalView.share(${product.id})">
+          📤 Bagikan ke WhatsApp
+        </button>
         <div class="pmodal__actions">
-          <button class="btn-primary pmodal__btn-cart"
-            ${outOfStock ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ""}
+          <button class="btn-primary pmodal__btn-cart" id="pmodal-cart-btn"
             onclick="ProductModalView.addToCart(${product.id})">
-            ${outOfStock ? "❌ Stok Habis" : "🛒 Tambah ke Keranjang"}
+            🛒 Tambah ke Keranjang
           </button>
           ${_wishBtnLabel(product.id, isWish)}
         </div>
@@ -164,26 +187,28 @@ const Components = (() => {
   }
 
   function cartItem(item, isSelected) {
-    const variant = [item.color, item.size].filter(Boolean).join(" · ");
+    const variant = _variantText(item, " · ");
+    const keyOf = "this.closest('.cart-item').dataset.key";
     return `
-      <div class="cart-item ${isSelected ? "cart-item--selected" : ""}" data-key="${item.key}">
+      <div class="cart-item ${isSelected ? "cart-item--selected" : ""}" data-key="${esc(item.key)}">
         <label class="cart-item__checkbox-wrap">
-          <input type="checkbox" class="cart-checkbox" data-key="${item.key}"
-            ${isSelected ? "checked" : ""} onchange="CartView.toggleSelect('${item.key}',this.checked)" />
+          <input type="checkbox" class="cart-checkbox"
+            ${isSelected ? "checked" : ""} onchange="CartView.toggleSelect(${keyOf},this.checked)" />
         </label>
-        <div class="cart-item__img">${item.emoji}</div>
+        <div class="cart-item__img">${_media(item)}</div>
         <div class="cart-item__info">
-          <p class="cart-item__name">${item.name}</p>
-          ${variant ? `<p class="cart-item__variant">${variant}</p>` : ""}
+          <p class="cart-item__name">${esc(item.name)}</p>
+          ${variant ? `<p class="cart-item__variant">${esc(variant)}</p>` : ""}
           <p class="cart-item__price">${formatRp(item.price)}</p>
           <div class="qty-controls">
-            <button class="qty-btn" onclick="CartView.changeQty('${item.key}',-1)">−</button>
+            <button class="qty-btn" onclick="CartView.changeQty(${keyOf},-1)" aria-label="Kurangi">−</button>
             <span class="qty-value">${item.qty}</span>
-            <button class="qty-btn" onclick="CartView.changeQty('${item.key}',1)">+</button>
+            <button class="qty-btn" onclick="CartView.changeQty(${keyOf},1)" aria-label="Tambah"
+              ${item.canIncrease ? "" : 'disabled style="opacity:0.4;cursor:not-allowed" title="Stok tidak cukup"'}>+</button>
           </div>
         </div>
         <div class="cart-item__controls">
-          <button class="cart-item__remove" onclick="CartView.removeItem('${item.key}')">✕</button>
+          <button class="cart-item__remove" onclick="CartView.removeItem(${keyOf})" aria-label="Hapus">✕</button>
           <span class="cart-item__subtotal">${formatRp(item.price * item.qty)}</span>
         </div>
       </div>`;
@@ -191,45 +216,65 @@ const Components = (() => {
 
   // ── Order / success ───────────────────────────────────────────────────────
 
-  function orderSummary(items, total) {
-    return (
-      items
-        .map((i) => {
-          const v = [i.color, i.size].filter(Boolean).join(", ");
-          return `<div class="order-summary-item">
-        <span>${i.emoji} ${i.name}${v ? ` (${v})` : ""} ×${i.qty}</span>
+  function _orderLines(items, rowClass) {
+    return items
+      .map((i) => {
+        const v = _variantText(i, ", ");
+        return `<div class="${rowClass}">
+        <span>${esc(i.emoji)} ${esc(i.name)}${v ? ` (${esc(v)})` : ""} ×${i.qty}</span>
         <span>${formatRp(i.price * i.qty)}</span>
       </div>`;
-        })
-        .join("") +
-      `<div class="order-summary__total"><span>Total</span><span>${formatRp(total)}</span></div>`
+      })
+      .join("");
+  }
+
+  /** Ringkasan pesanan di form: item, ongkir sesuai pilihan pengiriman, total. */
+  function orderSummary(items, { subtotal, shippingFee, deliveryMethod }) {
+    const shipping =
+      deliveryMethod === "luar"
+        ? "via WA"
+        : shippingFee
+          ? formatRp(shippingFee)
+          : "Gratis";
+    return (
+      _orderLines(items, "order-summary-item") +
+      `<div class="order-summary-item order-summary__sub"><span>Subtotal</span><span>${formatRp(subtotal)}</span></div>
+       <div class="order-summary-item order-summary__sub"><span>Ongkir</span><span>${shipping}</span></div>
+       <div class="order-summary__total"><span>Total</span><span>${formatRp(subtotal + (shippingFee || 0))}</span></div>`
     );
   }
 
-  function orderSuccess(order) {
+  function orderSuccess(order, waUrl, waOpened) {
+    const bankInfo =
+      order.paymentMethod === "transfer" ? StoreService.get().bank_info : "";
+    const waNote = waOpened
+      ? `📲 WhatsApp toko sudah dibuka di tab baru. Tekan <strong>Kirim</strong> di sana
+         agar pesananmu sampai ke penjual.`
+      : `⚠️ WhatsApp belum terbuka otomatis. Tekan tombol di bawah lalu
+         <strong>Kirim</strong> pesannya ke penjual.`;
     return `
       <div class="order-success">
         <div class="order-success__icon">🎉</div>
-        <h2 class="order-success__title">Pesanan Terkirim!</h2>
-        <p class="order-success__sub">Terima kasih <strong>${order.customerName}</strong>!<br/>
-          Pesananmu sudah kami terima dan akan segera diproses.</p>
+        <h2 class="order-success__title">Pesanan #${order.id} Tersimpan!</h2>
+        <p class="order-success__sub">Terima kasih <strong>${esc(order.customerName)}</strong>!<br/>
+          Pesananmu akan segera kami proses.</p>
         <div class="order-success__summary">
-          ${order.items
-            .map((i) => {
-              const v = [i.color, i.size].filter(Boolean).join(", ");
-              return `<div class="order-success__item">
-              <span>${i.emoji} ${i.name}${v ? ` (${v})` : ""} ×${i.qty}</span>
-              <span>${formatRp(i.price * i.qty)}</span>
-            </div>`;
-            })
-            .join("")}
+          ${_orderLines(order.items, "order-success__item")}
+          ${order.shippingFee ? `<div class="order-success__item"><span>Ongkir${order.zoneName ? ` (${esc(order.zoneName)})` : ""}</span><span>${formatRp(order.shippingFee)}</span></div>` : ""}
           <div class="order-success__total">
             <span>Total</span><span>${formatRp(order.total)}</span>
           </div>
         </div>
-        <p class="order-success__note">📲 Detail pesanan sudah dikirim via WhatsApp ke
-          <strong>${order.customerPhone}</strong></p>
-        <button class="btn-primary" style="margin-top:20px;width:100%"
+        <p class="order-success__meta">
+          🚚 ${esc(DELIVERY_LABELS[order.deliveryMethod] || "")} · 💳 ${esc(PAYMENT_LABELS[order.paymentMethod] || "")}
+        </p>
+        ${bankInfo ? `<div class="order-success__bank"><strong>Info pembayaran:</strong><br/>${esc(bankInfo)}</div>` : ""}
+        <p class="order-success__note">${waNote}</p>
+        <a class="btn-primary btn-primary--green" style="margin-top:16px;width:100%;display:block;text-align:center"
+          href="${esc(waUrl)}" target="_blank" rel="noopener">
+          📲 ${waOpened ? "Buka WhatsApp Lagi" : "Buka WhatsApp"}
+        </a>
+        <button class="btn-outline" style="margin-top:10px;width:100%"
           onclick="SuccessView.close()">Lanjut Belanja</button>
       </div>`;
   }
@@ -245,23 +290,30 @@ const Components = (() => {
   }
 
   function wishlistItem(product) {
+    const soldOut = product.stock === 0;
+    // Stok habis: tetap disimpan (tanda "Stok habis"), tanpa tombol beli.
+    const action = soldOut
+      ? ""
+      : `<button class="btn-add-cart" style="font-size:.78rem;padding:7px 12px"
+          onclick="WishlistView.moveToCart(${product.id})">+ Keranjang</button>`;
     return `
-      <div class="wishlist-item">
-        <div class="wishlist-item__img">${product.emoji}</div>
+      <div class="wishlist-item ${soldOut ? "wishlist-item--soldout" : ""}">
+        <div class="wishlist-item__img">${_media(product)}</div>
         <div class="wishlist-item__info">
-          <p class="wishlist-item__name">${product.name}</p>
-          <p class="wishlist-item__price">${formatRp(product.price)}</p>
+          <p class="wishlist-item__name">${esc(product.name)}</p>
+          <p class="wishlist-item__price">${formatRp(product.price)}${
+            soldOut ? ` <span class="wishlist-item__soldout">Stok habis</span>` : ""
+          }</p>
           <div class="wishlist-item__actions">
-            <button class="btn-add-cart" style="font-size:.78rem;padding:7px 12px"
-              onclick="WishlistView.moveToCart(${product.id})">+ Keranjang</button>
-            <button class="wishlist-item__remove"
+            ${action}
+            <button class="wishlist-item__remove" aria-label="Hapus dari wishlist"
               onclick="WishlistView.remove(${product.id})">✕</button>
           </div>
         </div>
       </div>`;
   }
 
-  // ── Skeleton ──────────────────────────────────────────────────────────────
+  // ── Skeleton & error ──────────────────────────────────────────────────────
 
   function skeletonGrid(count = 8) {
     return Array.from(
@@ -280,9 +332,21 @@ const Components = (() => {
     ).join("");
   }
 
+  function loadError() {
+    return `
+      <div class="empty-state load-error">
+        <div class="empty-state__icon">📡</div>
+        <p class="empty-state__text">Produk gagal dimuat</p>
+        <p class="empty-state__sub">Periksa koneksi internet, lalu coba lagi.</p>
+        <button class="btn-primary" style="margin-top:14px" onclick="location.reload()">
+          🔄 Coba Lagi
+        </button>
+      </div>`;
+  }
+
   // ── Private helpers ───────────────────────────────────────────────────────
 
-  function _stockBadge(stock) {
+  function stockBadge(stock) {
     if (stock === 0)
       return `<div class="stock-badge stock-badge--empty">❌ Stok Habis</div>`;
     if (stock <= 5)
@@ -290,13 +354,22 @@ const Components = (() => {
     return `<div class="stock-badge stock-badge--ok">✅ Stok: ${stock} item</div>`;
   }
 
+  function wishIcon(isWish) {
+    return isWish ? "❤️" : "🤍";
+  }
+
+  function wishPillInner(isWish) {
+    return `${wishIcon(isWish)} <span>${isWish ? "Tersimpan" : "Wishlist"}</span>`;
+  }
+
   function _wishBtn(id, isWish) {
     return `
       <button
         class="btn-wishlist-circle ${isWish ? "btn-wishlist-circle--active" : ""}"
+        data-wish-id="${id}"
         onclick="WishlistView.toggle(${id})"
         aria-label="${isWish ? "Hapus dari wishlist" : "Tambah ke wishlist"}">
-        ${isWish ? "❤️" : "🤍"}
+        ${wishIcon(isWish)}
       </button>`;
   }
 
@@ -304,9 +377,9 @@ const Components = (() => {
     return `
       <button
         class="btn-wishlist-pill ${isWish ? "btn-wishlist-pill--active" : ""}"
+        data-wish-id="${id}"
         onclick="WishlistView.toggle(${id})">
-        ${isWish ? "❤️" : "🤍"}
-        <span>${isWish ? "Tersimpan" : "Wishlist"}</span>
+        ${wishPillInner(isWish)}
       </button>`;
   }
 
@@ -335,15 +408,17 @@ const Components = (() => {
           </div>
           <input type="range" class="price-range-input price-range-input--min"
             id="price-range-min" min="${min}" max="${max}" step="${PRICE_RANGE.step}"
-            value="${priceMin}" oninput="FilterView.setPriceMin(this.value)" />
+            value="${priceMin}" oninput="FilterView.setPriceMin(this.value)"
+            aria-label="Harga minimum" />
           <input type="range" class="price-range-input price-range-input--max"
             id="price-range-max" min="${min}" max="${max}" step="${PRICE_RANGE.step}"
-            value="${priceMax}" oninput="FilterView.setPriceMax(this.value)" />
+            value="${priceMax}" oninput="FilterView.setPriceMax(this.value)"
+            aria-label="Harga maksimum" />
         </div>
         <div class="price-filter__presets">
-          <button class="price-preset" onclick="FilterView.setPricePreset(0,100000)">< 100rb</button>
+          <button class="price-preset" onclick="FilterView.setPricePreset(0,100000)">&lt; 100rb</button>
           <button class="price-preset" onclick="FilterView.setPricePreset(100000,200000)">100–200rb</button>
-          <button class="price-preset" onclick="FilterView.setPricePreset(200000,350000)">> 200rb</button>
+          <button class="price-preset" onclick="FilterView.setPricePreset(200000,${PRICE_RANGE.max})">&gt; 200rb</button>
         </div>
       </div>`;
   }
@@ -352,31 +427,29 @@ const Components = (() => {
 
   function activeFilterTags(filter) {
     const tags = [];
-    const catLabel = [...FASHION_CATEGORIES, ...BEAUTY_CATEGORIES].find(
-      (c) => c.id === filter.category && c.id !== "semua",
-    )?.label;
-    const brandLabel = BRANDS.find(
-      (b) => b.id === filter.brand && b.id !== "semua",
-    )?.label;
+    const catLabel =
+      filter.category !== "semua" && Catalog.category(filter.category).label;
+    const brandLabel =
+      filter.brand !== "semua" && Catalog.brand(filter.brand).label;
     const isPriceFiltered =
       filter.priceMin > PRICE_RANGE.min || filter.priceMax < PRICE_RANGE.max;
 
+    const tag = (label, onclick) =>
+      `<span class="active-tag">${label} <button onclick="${onclick}" aria-label="Hapus filter">✕</button></span>`;
+
     if (catLabel)
-      tags.push(
-        `<span class="active-tag">${catLabel} <button onclick="FilterView.setCategory('semua',null)">✕</button></span>`,
-      );
+      tags.push(tag(esc(catLabel), "FilterView.setCategory('semua',null)"));
     if (brandLabel)
-      tags.push(
-        `<span class="active-tag">${brandLabel} <button onclick="FilterView.setBrand('semua',null)">✕</button></span>`,
-      );
+      tags.push(tag(esc(brandLabel), "FilterView.setBrand('semua',null)"));
     if (isPriceFiltered)
       tags.push(
-        `<span class="active-tag">${formatRp(filter.priceMin)}–${formatRp(filter.priceMax)} <button onclick="FilterView.resetPrice()">✕</button></span>`,
+        tag(
+          `${formatRp(filter.priceMin)}–${formatRp(filter.priceMax)}`,
+          "FilterView.resetPrice()",
+        ),
       );
     if (filter.query)
-      tags.push(
-        `<span class="active-tag">🔍 "${filter.query}" <button onclick="FilterView.setQuery('')">✕</button></span>`,
-      );
+      tags.push(tag(`🔍 "${esc(filter.query)}"`, "FilterView.clearQuery()"));
 
     return tags.join("");
   }
@@ -409,8 +482,6 @@ const Components = (() => {
   // ── Product List Item (for list view) ────────────────────────────────────
 
   function productListItem(product) {
-    const brand = ProductService.getBrandMeta(product);
-    const showBrand = brand.color && product.brand !== "lainnya";
     const isWish = WishlistService.has(product.id);
 
     const stockEl =
@@ -423,16 +494,16 @@ const Components = (() => {
     return `
       <div class="product-list-item fade-in-up" onclick="ProductModalView.open(${product.id})">
         <div class="product-list-item__img ${product.type === "beauty" ? "product-card__img--beauty" : ""}">
-          ${product.emoji}
+          ${_media(product)}
         </div>
         <div class="product-list-item__body">
           <div class="product-list-item__meta">
-            ${showBrand ? `<span class="product-card__brand" style="color:${brand.color};background:${brand.color}18">${brand.label}</span>` : ""}
-            ${product.badge ? `<span class="product-card__badge" style="position:static;display:inline-block">${product.badge}</span>` : ""}
+            ${_brandTag(product)}
+            ${_badge(product, true)}
             ${stockEl}
           </div>
-          <h3 class="product-list-item__name">${product.name}</h3>
-          <p class="product-list-item__desc">${product.desc}</p>
+          <h3 class="product-list-item__name">${esc(product.name)}</h3>
+          <p class="product-list-item__desc">${esc(product.desc)}</p>
           <p class="product-list-item__price">${formatRp(product.price)}</p>
         </div>
         <div class="product-list-item__actions" onclick="event.stopPropagation()">
@@ -442,12 +513,15 @@ const Components = (() => {
           </button>
           <button class="btn-wishlist-pill ${isWish ? "btn-wishlist-pill--active" : ""}"
             style="padding:8px 14px;font-size:.8rem"
-            onclick="WishlistView.toggle(${product.id})">
-            ${isWish ? "❤️" : "🤍"}
+            data-wish-id="${product.id}"
+            onclick="WishlistView.toggle(${product.id})"
+            aria-label="${isWish ? "Hapus dari wishlist" : "Tambah ke wishlist"}">
+            ${wishIcon(isWish)}
           </button>
         </div>
       </div>`;
   }
+
   return Object.freeze({
     categoryPills,
     brandPills,
@@ -462,9 +536,13 @@ const Components = (() => {
     wishlistEmpty,
     wishlistItem,
     skeletonGrid,
+    loadError,
+    stockBadge,
+    wishIcon,
+    wishPillInner,
     priceRangeSlider,
     activeFilterTags,
     viewToggle,
-    productListItem, // ← tambah
+    productListItem,
   });
 })();

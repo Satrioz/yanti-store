@@ -1,0 +1,34 @@
+# systemd unit: runs the server and restarts it if it stops.
+#   sudo cp deploy/yanti-store.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now yanti-store
+#   journalctl -u yanti-store -f        # lihat log
+
+[Unit]
+Description=Yanti Store
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=yanti
+WorkingDirectory=/opt/yanti-store
+ExecStart=/opt/yanti-store/server
+Restart=always
+RestartSec=3
+
+Environment=PORT=8080
+Environment=DATA_DIR=/opt/yanti-store/data
+Environment=FRONTEND_DIR=/opt/yanti-store/frontend
+Environment=PUBLIC_URL=https://yantistore.com
+Environment=TRUST_PROXY=1
+# Only needed for the very first start (creates the admin account):
+# Environment=ADMIN_PASSWORD=ganti-dengan-password-kuat
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/yanti-store/data
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,138 @@
+{{define "content"}}
+{{$d := .Data}}
+<p><a href="/admin/products" class="link-muted">← Semua produk</a></p>
+<h1 class="page-title">Brand &amp; Kategori</h1>
+
+<section class="card" id="brand">
+  <h2 class="card__title">Brand</h2>
+  <p class="muted small">
+    Brand baru juga bisa langsung diketik di form produk. Di sini untuk merapikan:
+    ganti nama, warna label, atau sembunyikan brand yang sudah tidak dijual.
+    Brand tampil di filter toko sesuai jenis produknya (Fashion/Kosmetik).
+  </p>
+
+  <ul class="cat-list">
+    {{range $d.Brands}}{{$b := .}}
+    <li>
+      <details class="cat-item {{if not .Active}}cat-item--hidden{{end}}">
+        <summary>
+          <span class="brand-chip" style="--c: {{.Color}}">{{.Name}}</span>
+          <span class="muted small">{{.Products}} produk{{if not .Active}} · disembunyikan{{end}}</span>
+        </summary>
+        <form method="post" action="/admin/brands/{{.ID}}" class="form cat-item__form">
+          <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+          <label class="field">
+            <span>Nama brand</span>
+            <input name="name" value="{{.Name}}" required maxlength="40" />
+          </label>
+          <fieldset class="swatches">
+            <legend>Warna label</legend>
+            {{range $d.Colors}}
+            <label class="swatch" style="--c: {{.Value}}" title="{{.Label}}">
+              <input type="radio" name="color" value="{{.Value}}" {{if eq .Value $b.Color}}checked{{end}} />
+              <span class="visually-hidden">{{.Label}}</span>
+            </label>
+            {{end}}
+          </fieldset>
+          <label class="check">
+            <input type="checkbox" name="active" value="1" {{if .Active}}checked{{end}} />
+            Tampil di toko
+          </label>
+          <div class="row row--end">
+            <button class="btn btn--primary btn--sm">Simpan</button>
+          </div>
+        </form>
+        {{if and (eq .Products 0) (ne .Slug "lainnya")}}
+        <form method="post" action="/admin/brands/{{.ID}}/delete" data-confirm="Hapus brand {{.Name}}?">
+          <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+          <button class="btn btn--danger btn--sm">Hapus brand</button>
+        </form>
+        {{else if ne .Slug "lainnya"}}
+        <p class="muted small">Masih dipakai {{.Products}} produk, jadi tidak bisa dihapus. Hilangkan centang “Tampil di toko” untuk menyembunyikannya.</p>
+        {{end}}
+      </details>
+    </li>
+    {{end}}
+  </ul>
+
+  <form method="post" action="/admin/brands" class="form row row--end">
+    <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+    <label class="field">
+      <span>Brand baru</span>
+      <input name="name" required maxlength="40" placeholder="mis. Zoya" />
+    </label>
+    <button class="btn btn--primary">＋ Tambah</button>
+  </form>
+</section>
+
+<section class="card" id="kategori">
+  <h2 class="card__title">Kategori</h2>
+  <p class="muted small">
+    Setiap kategori milik satu jenis dan tampil sebagai tombol filter di tab itu.
+    Jenis kategori tidak bisa diubah setelah dibuat.
+  </p>
+
+  {{range $d.Groups}}
+  <h3 class="cat-group">{{.Label}}</h3>
+  <ul class="cat-list">
+    {{range .Cats}}
+    <li>
+      <details class="cat-item {{if not .Active}}cat-item--hidden{{end}}">
+        <summary>
+          <span class="cat-name">{{.Emoji}} {{.Name}}</span>
+          <span class="muted small">{{.Products}} produk{{if not .Active}} · disembunyikan{{end}}</span>
+        </summary>
+        <form method="post" action="/admin/categories/{{.ID}}" class="form cat-item__form">
+          <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+          <div class="row">
+            <label class="field field--sm">
+              <span>Emoji</span>
+              <input name="emoji" value="{{.Emoji}}" maxlength="8" />
+            </label>
+            <label class="field">
+              <span>Nama kategori</span>
+              <input name="name" value="{{.Name}}" required maxlength="30" />
+            </label>
+          </div>
+          <label class="check">
+            <input type="checkbox" name="active" value="1" {{if .Active}}checked{{end}} />
+            Tampil di toko
+          </label>
+          <div class="row row--end">
+            <button class="btn btn--primary btn--sm">Simpan</button>
+          </div>
+        </form>
+        {{if eq .Products 0}}
+        <form method="post" action="/admin/categories/{{.ID}}/delete" data-confirm="Hapus kategori {{.Name}}?">
+          <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+          <button class="btn btn--danger btn--sm">Hapus kategori</button>
+        </form>
+        {{else}}
+        <p class="muted small">Masih dipakai {{.Products}} produk, jadi tidak bisa dihapus.</p>
+        {{end}}
+      </details>
+    </li>
+    {{end}}
+  </ul>
+  {{end}}
+
+  <form method="post" action="/admin/categories" class="form">
+    <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+    <div class="row row--end cat-add">
+      <label class="field cat-add__emoji">
+        <span>Emoji</span>
+        <input name="emoji" maxlength="8" placeholder="🧣" />
+      </label>
+      <label class="field cat-add__name">
+        <span>Kategori baru</span>
+        <input name="name" required maxlength="30" placeholder="mis. Aksesoris" />
+      </label>
+      <label class="field cat-add__type">
+        <span>Jenis</span>
+        <select name="type">{{range $d.Types}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
+      </label>
+      <button class="btn btn--primary">＋ Tambah</button>
+    </div>
+  </form>
+</section>
+{{end}}

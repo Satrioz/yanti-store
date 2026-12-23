@@ -1,0 +1,102 @@
+{{define "content"}}
+{{$s := .Data}}
+<h1 class="page-title">Pengaturan</h1>
+
+<section class="card">
+  <h2 class="card__title">Profil toko</h2>
+  <p class="muted small">Tampil di halaman toko dan dipakai untuk pesanan WhatsApp.</p>
+  <form method="post" action="/admin/settings" class="form">
+    <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+    <div class="row">
+      <label class="field">
+        <span>Nama toko</span>
+        <input name="name" value="{{$s.Name}}" required maxlength="60" />
+      </label>
+      <label class="field">
+        <span>Nomor WhatsApp toko</span>
+        <input name="wa_number" value="{{$s.WANumber}}" inputmode="tel" required placeholder="081234567890" />
+      </label>
+    </div>
+    <label class="field">
+      <span>Alamat toko</span>
+      <textarea name="address" rows="2" maxlength="300">{{$s.Address}}</textarea>
+    </label>
+    <div class="row">
+      <label class="field">
+        <span>Jam buka</span>
+        <input name="hours" value="{{$s.Hours}}" maxlength="100" placeholder="Setiap hari 08.00–20.00 WIB" />
+      </label>
+      <label class="field">
+        <span>Link Google Maps (opsional)</span>
+        <input name="maps_url" value="{{$s.MapsURL}}" type="url" placeholder="https://maps.app.goo.gl/…" />
+      </label>
+    </div>
+    <label class="field">
+      <span>Info transfer / QRIS (opsional)</span>
+      <textarea name="bank_info" rows="3" maxlength="500" placeholder="BRI 1234 5678 9012 a.n. Yanti&#10;DANA 0812xxxx">{{$s.BankInfo}}</textarea>
+      <small class="muted">Ditampilkan ke pelanggan yang memilih bayar transfer.</small>
+    </label>
+    <button class="btn btn--primary">💾 Simpan profil</button>
+  </form>
+</section>
+
+<section class="card" id="zona">
+  <h2 class="card__title">Zona pengiriman</h2>
+  <p class="muted small">Ongkir tetap untuk daerah sekitar toko. Pelanggan di luar zona memilih “Luar daerah” dan ongkir dikonfirmasi lewat WhatsApp.</p>
+  {{if $s.Zones}}
+  <table class="table">
+    <thead><tr><th>Zona</th><th class="num">Ongkir</th><th></th></tr></thead>
+    <tbody>
+      {{range $s.Zones}}
+      <tr>
+        <td>{{.Name}}</td>
+        <td class="num">{{if .Fee}}{{rupiah .Fee}}{{else}}Gratis{{end}}</td>
+        <td class="num">
+          <form method="post" action="/admin/zones/{{.ID}}/delete" data-confirm="Hapus zona {{.Name}}?">
+            <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+            <button class="btn btn--ghost btn--sm">Hapus</button>
+          </form>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="empty">Belum ada zona. Pelanggan hanya bisa memilih ambil di toko atau luar daerah.</p>
+  {{end}}
+  <form method="post" action="/admin/zones" class="form row row--end">
+    <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+    <label class="field">
+      <span>Nama zona</span>
+      <input name="name" required maxlength="60" placeholder="mis. Desa Sidorejo" />
+    </label>
+    <label class="field field--sm">
+      <span>Ongkir (Rp)</span>
+      <input name="fee" required inputmode="numeric" value="0" />
+    </label>
+    <button class="btn btn--primary">＋ Tambah</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2 class="card__title">Ganti password admin</h2>
+  <form method="post" action="/admin/password" class="form">
+    <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+    <label class="field">
+      <span>Password sekarang</span>
+      <input type="password" name="current" required autocomplete="current-password" />
+    </label>
+    <div class="row">
+      <label class="field">
+        <span>Password baru (min. 8 karakter)</span>
+        <input type="password" name="new" required minlength="8" autocomplete="new-password" />
+      </label>
+      <label class="field">
+        <span>Ulangi password baru</span>
+        <input type="password" name="confirm" required minlength="8" autocomplete="new-password" />
+      </label>
+    </div>
+    <button class="btn btn--primary">Ganti password</button>
+  </form>
+</section>
+{{end}}

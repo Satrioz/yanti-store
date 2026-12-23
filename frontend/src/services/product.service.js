@@ -39,7 +39,8 @@ const ProductService = (() => {
         !q ||
         p.name.toLowerCase().includes(q) ||
         p.desc.toLowerCase().includes(q) ||
-        p.brand.toLowerCase().includes(q);
+        p.brand.toLowerCase().includes(q) ||
+        Catalog.brand(p.brand).label.toLowerCase().includes(q);
 
       return (
         typeMatch && categoryMatch && brandMatch && priceMatch && searchMatch
@@ -80,22 +81,17 @@ const ProductService = (() => {
     };
   }
 
-  function getSizesForProduct(product) {
-    if (product.type === "beauty") return ["Semua Ukuran"];
-    if (product.category === "anak") return SIZE_OPTIONS.children;
-    if (SARONG_EMOJIS.includes(product.emoji)) return SIZE_OPTIONS.sarong;
-    if (HEADWEAR_EMOJIS.includes(product.emoji)) return SIZE_OPTIONS.headwear;
-    return SIZE_OPTIONS.clothing;
-  }
-
-  function getColorsForProduct(product) {
-    return product.type === "beauty" ? BEAUTY_COLOR_OPTIONS : COLOR_OPTIONS;
+  /** Varian berdasarkan ID, beserta produknya. */
+  function getVariant(variantId) {
+    for (const p of _products) {
+      const v = p.variants.find((x) => x.id === variantId);
+      if (v) return { product: p, variant: v };
+    }
+    return null;
   }
 
   function getBrandMeta(product) {
-    return (
-      BRANDS.find((b) => b.id === product.brand) ?? { label: "", color: null }
-    );
+    return Catalog.brand(product.brand);
   }
 
   return Object.freeze({
@@ -106,8 +102,7 @@ const ProductService = (() => {
     getFashionFeatured,
     getBeautyFeatured,
     getCountByType,
-    getSizesForProduct,
-    getColorsForProduct,
+    getVariant,
     getBrandMeta,
   });
 })();

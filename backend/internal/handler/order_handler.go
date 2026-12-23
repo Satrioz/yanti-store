@@ -1,80 +1,57 @@
 package handler
 
 import (
-    "encoding/json"
-    "net/http"
-    "strconv"
-    "strings"
-    "github.com/Satrioz/yanti-store/internal/service"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/Satrioz/yanti-store/internal/service"
 )
 
-// OrderHandler handles HTTP requests for orders.
+// maxOrderBodyBytes caps the size of a POST /orders body.
+const maxOrderBodyBytes = 64 << 10 // 64 KiB
+
+// OrderHandler handles the public order API.
 type OrderHandler struct {
-	service service.OrderService
+	service    service.OrderService
+	limiter    *RateLimiter
+	trustProxy bool
 }
 
-// NewOrderHandler creates an OrderHandler wired to the given service.
-func NewOrderHandler(svc service.OrderService) *OrderHandler {
-	return &OrderHandler{service: svc}
-}
-
-// Route handles /api/v1/orders (no ID)
-func (h *OrderHandler) Route(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodPost:
-		h.Create(w, r)
-	default:
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
-	}
-}
-
-// RouteWithID handles /api/v1/orders/{id}
-func (h *OrderHandler) RouteWithID(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodGet:
-		h.GetByID(w, r)
-	default:
-		respondError(w, http.StatusMethodNotAllowed, "method not allowed")
+// NewOrderHandler creates an OrderHandler. Each IP may place at most
+// 10 orders per hour, so nobody can hold all stock with fake orders.
+func NewOrderHandler(svc service.OrderService, trustProxy bool) *OrderHandler {
+	return &OrderHandler{
+		service:    svc,
+		limiter:    NewRateLimiter(10, time.Hour),
+		trustProxy: trustProxy,
 	}
 }
 
 // Create handles POST /api/v1/orders
 func (h *OrderHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req service.CreateOrderRequest
+	if !h.limiter.Allow(ClientIP(r, h.trustProxy)) {
+		respondError(w, http.StatusTooManyRequests, "terlalu banyak pesanan dari perangkat ini, coba lagi nanti")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxOrderBodyBytes)
 
+	var req service.CreateOrderRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			respondError(w, http.StatusRequestEntityTooLarge, "data pesanan terlalu besar")
+			return
+		}
+		respondError(w, http.StatusBadRequest, "format data pesanan tidak valid")
 		return
 	}
 
 	order, err := h.service.Create(req)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, err.Error())
+		respondServiceError(w, err)
 		return
 	}
-
 	respondJSON(w, http.StatusCreated, order)
-}
-
-// GetByID handles GET /api/v1/orders/{id}
-func (h *OrderHandler) GetByID(w http.ResponseWriter, r *http.Request) {
-	parts := strings.Split(strings.TrimSuffix(r.URL.Path, "/"), "/")
-	if len(parts) == 0 {
-		respondError(w, http.StatusBadRequest, "missing order id")
-		return
-	}
-
-	id, err := strconv.Atoi(parts[len(parts)-1])
-	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid order id")
-		return
-	}
-
-	order, err := h.service.GetByID(id)
-	if err != nil {
-		respondError(w, http.StatusNotFound, "order not found")
-		return
-	}
-
-	respondJSON(w, http.StatusOK, order)
 }

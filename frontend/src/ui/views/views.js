@@ -3,19 +3,15 @@
 const FilterView = (() => {
   let _filter = createFilterState();
 
-  function render(cats, brnds) {
-    const c =
-      cats ||
-      (_filter.type === "beauty" ? BEAUTY_CATEGORIES : FASHION_CATEGORIES);
-    const b =
-      brnds || (_filter.type === "beauty" ? BEAUTY_BRANDS : FASHION_BRANDS);
+  function render() {
+    const { categories, brands } = filterOptionsFor(_filter.type);
     UIUtils.setHtml(
       "category-pills",
-      Components.categoryPills(c, _filter.category, "FilterView.setCategory"),
+      Components.categoryPills(categories, _filter.category),
     );
     UIUtils.setHtml(
       "brand-pills",
-      Components.brandPills(b, _filter.brand, "FilterView.setBrand"),
+      Components.brandPills(brands, _filter.brand),
     );
     const sel = document.getElementById("sort-select");
     if (sel) sel.innerHTML = Components.sortOptions(_filter.sort);
@@ -24,12 +20,8 @@ const FilterView = (() => {
   }
 
   function _renderLabel() {
-    const catLabel =
-      [...FASHION_CATEGORIES, ...BEAUTY_CATEGORIES].find(
-        (c) => c.id === _filter.category,
-      )?.label ?? "Semua";
-    const brandLabel =
-      BRANDS.find((b) => b.id === _filter.brand)?.label ?? "Semua Brand";
+    const catLabel = Catalog.category(_filter.category).label;
+    const brandLabel = Catalog.brand(_filter.brand).label;
     let text = "Semua produk";
     if (_filter.category !== "semua" && _filter.brand !== "semua")
       text = `${brandLabel} · ${catLabel}`;
@@ -40,20 +32,14 @@ const FilterView = (() => {
 
   function setCategory(id, el) {
     _filter.category = id;
-    document
-      .querySelectorAll("#category-pills .pill")
-      .forEach((p) => p.classList.remove("active"));
-    el?.classList.add("active");
+    _markActivePill("category-pills", id, el);
     _renderLabel();
     ProductGridView.render(_filter);
   }
 
   function setBrand(id, el) {
     _filter.brand = id;
-    document
-      .querySelectorAll("#brand-pills .pill")
-      .forEach((p) => p.classList.remove("active"));
-    el?.classList.add("active");
+    _markActivePill("brand-pills", id, el);
     _renderLabel();
     ProductGridView.render(_filter);
   }
@@ -62,9 +48,21 @@ const FilterView = (() => {
     _filter.sort = val;
     ProductGridView.render(_filter);
   }
+  // Pill di-klik langsung (el) atau dari tombol ✕ di tag filter (el = null).
+  function _markActivePill(containerId, id, el) {
+    document.querySelectorAll(`#${containerId} .pill`).forEach((p) => {
+      p.classList.toggle("active", el ? p === el : p.dataset.id === id);
+    });
+  }
+
   function setQuery(q) {
     _filter.query = q;
     ProductGridView.render(_filter);
+  }
+  function clearQuery() {
+    const sb = document.getElementById("search-box");
+    if (sb) sb.value = "";
+    setQuery("");
   }
   function setType(type) {
     _filter.type = type;
@@ -88,16 +86,25 @@ const FilterView = (() => {
   // ── Price filter ──────────────────────────────────────────────────────────
 
   function setPriceMin(val) {
-    const min = parseInt(val);
-    if (min >= _filter.priceMax) return;
+    const min = parseInt(val, 10);
+    if (min >= _filter.priceMax) {
+      // Jangan biarkan slider melewati batas atas: kembalikan posisinya.
+      const el = document.getElementById("price-range-min");
+      if (el) el.value = _filter.priceMin;
+      return;
+    }
     _filter.priceMin = min;
     _updatePriceUI();
     ProductGridView.render(_filter);
   }
 
   function setPriceMax(val) {
-    const max = parseInt(val);
-    if (max <= _filter.priceMin) return;
+    const max = parseInt(val, 10);
+    if (max <= _filter.priceMin) {
+      const el = document.getElementById("price-range-max");
+      if (el) el.value = _filter.priceMax;
+      return;
+    }
     _filter.priceMax = max;
     _updatePriceUI();
     ProductGridView.render(_filter);
@@ -158,6 +165,7 @@ const FilterView = (() => {
     setBrand,
     setSort,
     setQuery,
+    clearQuery,
     setType,
     reset,
     getCurrentFilter,
@@ -165,7 +173,7 @@ const FilterView = (() => {
     setPriceMax,
     setPricePreset,
     resetPrice,
-    setView, // ← tambah
+    setView,
   });
 })();
 
@@ -179,6 +187,7 @@ const ProductGridView = (() => {
     const count = document.getElementById("result-count");
 
     if (count) count.textContent = `${filtered.length} produk`;
+    if (typeof FilterSheet !== "undefined") FilterSheet.update(filter, filtered.length);
 
     // Update active tags
     UIUtils.setHtml("active-filter-tags", Components.activeFilterTags(filter));
@@ -207,46 +216,131 @@ const ProductGridView = (() => {
 
 const ProductModalView = (() => {
   const ID = "product-modal";
+  let _product = null;
+  let _color = "";
+  let _size = "";
 
   function open(productId) {
     const p = ProductService.getById(productId);
     if (!p) return;
-    const sizes = ProductService.getSizesForProduct(p);
-    const colors = ProductService.getColorsForProduct(p);
-    UIUtils.setHtml(
-      "product-modal-content",
-      Components.productModalBody(p, sizes, colors),
-    );
+    _product = p;
+    // Mulai dari varian pertama yang masih ada stoknya (atau varian pertama).
+    const first = p.variants.find((v) => v.stock > 0) ?? p.variants[0] ?? {};
+    _color = first.color ?? "";
+    _size = first.size ?? "";
+    UIUtils.setHtml("product-modal-content", Components.productModalBody(p));
+    _refresh();
     UIUtils.openModal(ID);
   }
 
   function close() {
     UIUtils.closeModal(ID);
+    // Kembalikan URL /produk/{id} ke halaman toko biasa.
+    if (/^\/produk\/\d+/.test(location.pathname)) {
+      history.replaceState({}, "", "/shop.html");
+    }
   }
 
-  function selectOption(el, group) {
-    const gId = group === "color" ? "color-group" : "size-group";
-    document
-      .querySelectorAll(`#${gId} .option-btn`)
-      .forEach((b) => b.classList.remove("active"));
-    el.classList.add("active");
+  function _findVariant(color, size) {
+    return _product?.variants.find((v) => v.color === color && v.size === size) ?? null;
+  }
+
+  function selectedVariant() {
+    return _findVariant(_color, _size);
+  }
+
+  function selectOption(el) {
+    if (el.dataset.group === "color") {
+      _color = el.dataset.value;
+      // Ukuran lama tidak ada/habis untuk warna ini → pilih ukuran lain yang tersedia.
+      const cur = _findVariant(_color, _size);
+      if (!cur || cur.stock === 0) {
+        const alt =
+          _product.variants.find((v) => v.color === _color && v.stock > 0) ??
+          _product.variants.find((v) => v.color === _color);
+        if (alt) _size = alt.size;
+      }
+    } else {
+      _size = el.dataset.value;
+    }
+    _refresh();
+  }
+
+  /** Tandai pilihan aktif, coret yang habis, perbarui stok & tombol. */
+  function _refresh() {
+    const p = _product;
+    if (!p) return;
+    document.querySelectorAll("#product-modal .option-btn").forEach((btn) => {
+      const group = btn.dataset.group;
+      const value = btn.dataset.value;
+      btn.classList.toggle("active", group === "color" ? value === _color : value === _size);
+      // Warna: habis bila semua ukurannya habis. Ukuran: habis untuk warna terpilih.
+      const soldOut =
+        group === "color"
+          ? !p.variants.some((v) => v.color === value && v.stock > 0)
+          : !p.variants.some((v) => v.size === value && v.color === _color && v.stock > 0);
+      btn.classList.toggle("option-btn--soldout", soldOut);
+      btn.title = soldOut ? "Stok habis" : "";
+    });
+
+    const v = selectedVariant();
+    const btn = document.getElementById("pmodal-cart-btn");
+    UIUtils.setHtml("pmodal-stock", Components.stockBadge(v ? v.stock : 0));
+    if (!btn) return;
+    let label = "🛒 Tambah ke Keranjang";
+    let disabled = false;
+    if (!v) {
+      label = "Pilihan tidak tersedia";
+      disabled = true;
+    } else if (v.stock === 0) {
+      label = "❌ Stok Habis";
+      disabled = true;
+    } else if (CartService.remainingFor(v.id) === 0) {
+      label = "✅ Semua stok sudah di keranjang";
+      disabled = true;
+    }
+    btn.textContent = label;
+    btn.disabled = disabled;
+    btn.classList.toggle("is-disabled", disabled);
   }
 
   function addToCart(productId) {
     const p = ProductService.getById(productId);
-    if (!p) return;
-    const color =
-      document.querySelector("#color-group .option-btn.active")?.dataset
-        .value ?? "";
-    const size =
-      document.querySelector("#size-group  .option-btn.active")?.dataset
-        .value ?? "";
-    CartService.addItem(p, color, size);
-    UIUtils.showToast(`${p.emoji} ${p.name} ditambahkan!`);
+    const v = selectedVariant();
+    if (!p || !v) return;
+    const result = CartService.addItem(p, v);
+    if (!result.ok) {
+      UIUtils.showToast(result.message);
+      return;
+    }
+    const label = variantLabel(v);
+    UIUtils.showToast(`${p.emoji} ${p.name}${label ? ` (${label})` : ""} ditambahkan!`);
+    WishlistView.addedToCart(productId);
     close();
   }
 
-  return Object.freeze({ open, close, selectOption, addToCart });
+  /** Bagikan link produk: menu bagikan bawaan HP, atau langsung ke WhatsApp. */
+  async function share(productId) {
+    const p = ProductService.getById(productId);
+    if (!p) return;
+    const url = `${location.origin}/produk/${p.id}`;
+    const text = `${p.name} — ${formatRp(p.price)} di ${StoreService.get().name}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: p.name, text, url });
+        return;
+      } catch (err) {
+        if (err.name === "AbortError") return;
+      }
+    }
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`,
+      "_blank",
+      "noopener",
+    );
+  }
+
+  return Object.freeze({ open, close, selectOption, addToCart, share });
 })();
 
 // ── CartView ──────────────────────────────────────────────────────────────────
@@ -319,7 +413,7 @@ const CartView = (() => {
       Components.cartActions(count, _selected.size),
     );
     document
-      .querySelector(`.cart-item[data-key="${key}"]`)
+      .querySelector(`.cart-item[data-key="${CSS.escape(key)}"]`)
       ?.classList.toggle("cart-item--selected", checked);
   }
 
@@ -371,7 +465,8 @@ const CartView = (() => {
         return;
       }
     }
-    CartService.changeQty(key, delta);
+    const result = CartService.changeQty(key, delta);
+    if (!result.ok && result.message) UIUtils.showToast(result.message);
   }
 
   function deleteSelected() {
@@ -410,8 +505,8 @@ const OrderView = (() => {
 
   function open() {
     CartView.close();
-    const { items, total } = CartService.getSnapshot();
-    UIUtils.setHtml("order-summary", Components.orderSummary(items, total));
+    _renderZones();
+    refresh();
     UIUtils.openModal(ID);
   }
 
@@ -422,22 +517,150 @@ const OrderView = (() => {
     return UIUtils.isModalOpen(ID);
   }
 
+  function _renderZones() {
+    const zones = StoreService.zones();
+    const select = document.getElementById("order-zone");
+    const antar = document.getElementById("choice-antar");
+    antar?.classList.toggle("hidden", zones.length === 0);
+    if (!select) return;
+    const current = select.value;
+    select.innerHTML =
+      `<option value="">— Pilih daerah —</option>` +
+      zones
+        .map(
+          (z) =>
+            `<option value="${z.id}">${esc(z.name)} · ${z.fee ? formatRp(z.fee) : "Gratis"}</option>`,
+        )
+        .join("");
+    select.value = current;
+  }
+
+  function _radio(name) {
+    return document.querySelector(`input[name="${name}"]:checked`)?.value ?? "";
+  }
+
+  /** Data pengiriman & pembayaran yang sedang dipilih. */
+  function _choices() {
+    const deliveryMethod = _radio("order-delivery") || "ambil";
+    let zoneId = 0;
+    let shippingFee = 0;
+    if (deliveryMethod === "antar") {
+      zoneId = Number(document.getElementById("order-zone")?.value) || 0;
+      shippingFee = StoreService.zones().find((z) => z.id === zoneId)?.fee ?? 0;
+    }
+    return { deliveryMethod, zoneId, shippingFee, paymentMethod: _radio("order-payment") || "cod" };
+  }
+
+  /** Dipanggil saat pilihan pengiriman/pembayaran berubah. */
+  function refresh() {
+    const c = _choices();
+    document.getElementById("order-zone")?.classList.toggle("hidden", c.deliveryMethod !== "antar");
+
+    // COD tidak berlaku untuk luar daerah.
+    const cod = document.querySelector('input[name="order-payment"][value="cod"]');
+    if (cod) {
+      cod.disabled = c.deliveryMethod === "luar";
+      document.getElementById("choice-cod")?.classList.toggle("choice--disabled", cod.disabled);
+      if (cod.disabled && cod.checked) {
+        document.querySelector('input[name="order-payment"][value="transfer"]').checked = true;
+      }
+    }
+
+    const pickup = c.deliveryMethod === "ambil";
+    if (c.deliveryMethod !== "antar") _clearErrors(document.getElementById("order-zone"));
+    if (pickup) _clearErrors(document.getElementById("order-address"));
+    UIUtils.setText("order-address-label", pickup ? "Alamat (opsional)" : "Alamat Pengiriman");
+
+    const { items, total } = CartService.getSnapshot();
+    UIUtils.setHtml(
+      "order-summary",
+      Components.orderSummary(items, { subtotal: total, ...c }),
+    );
+  }
+
+  // ── Pesan error di bawah kolom yang salah ────────────────────────────────
+
+  function _clearErrors(el) {
+    if (el === null) return;
+    const scope = document.getElementById(ID);
+    const targets = el ? [el] : scope?.querySelectorAll(".is-invalid") ?? [];
+    targets.forEach((input) => {
+      input.classList.remove("is-invalid");
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-describedby");
+      document.getElementById(`${input.id}-error`)?.remove();
+    });
+  }
+
+  function _showError(fieldId, message) {
+    const input = fieldId && document.getElementById(fieldId);
+    if (!input) {
+      UIUtils.showToast(`⚠️ ${message}`);
+      return;
+    }
+    const msg = document.createElement("p");
+    msg.className = "field-error";
+    msg.id = `${fieldId}-error`;
+    msg.setAttribute("role", "alert");
+    msg.textContent = message;
+    input.classList.add("is-invalid");
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", msg.id);
+    input.insertAdjacentElement("afterend", msg);
+    input.scrollIntoView({ block: "center", behavior: "smooth" });
+    input.focus({ preventScroll: true });
+  }
+
+  // Pesan hilang begitu kolomnya diperbaiki.
+  ["input", "change"].forEach((type) =>
+    document.addEventListener(type, (e) => {
+      if (e.target.classList?.contains("is-invalid")) _clearErrors(e.target);
+    }),
+  );
+
+  let _submitting = false;
+
   async function submit() {
+    if (_submitting) return;
     const formData = {
       customerName: document.getElementById("order-name")?.value.trim() ?? "",
       customerPhone: document.getElementById("order-wa")?.value.trim() ?? "",
       address: document.getElementById("order-address")?.value.trim() ?? "",
       note: document.getElementById("order-note")?.value.trim() ?? "",
+      ..._choices(),
     };
-    const { valid, message } = OrderService.validate(formData);
+    _clearErrors();
+    const { valid, message, field } = OrderService.validate(formData);
     if (!valid) {
-      UIUtils.showToast(message);
+      _showError(field, message);
       return;
     }
 
     const { items } = CartService.getSnapshot();
+    if (items.length === 0) {
+      UIUtils.showToast("⚠️ Keranjang masih kosong.");
+      return;
+    }
     const order = createOrder(items, formData);
-    const result = await OrderService.submit(order);
+
+    const btn = document.getElementById("order-submit-btn");
+    _submitting = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.dataset.label = btn.textContent;
+      btn.textContent = "⏳ Mengirim pesanan...";
+    }
+    let result;
+    try {
+      // Dipanggil langsung (tanpa await sebelumnya) supaya tab WhatsApp tidak diblokir.
+      result = await OrderService.submit(order);
+    } finally {
+      _submitting = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = btn.dataset.label;
+      }
+    }
 
     if (result.success) {
       CartService.clear();
@@ -448,21 +671,28 @@ const OrderView = (() => {
           if (el) el.value = "";
         },
       );
-      SuccessView.open(result.order);
+      SuccessView.open(result.order, result.waUrl, result.waOpened);
     } else {
-      UIUtils.showToast("❌ Gagal mengirim pesanan. Coba lagi.");
+      UIUtils.showToast(`❌ Gagal mengirim pesanan: ${result.message}`);
+      // Stok di server bisa berubah: muat ulang agar keranjang ikut menyesuaikan.
+      ProductService.init()
+        .then(() => CartService.syncWithProducts())
+        .catch(() => {});
     }
   }
 
-  return Object.freeze({ open, close, isOpen, submit });
+  return Object.freeze({ open, close, isOpen, refresh, submit });
 })();
 
 // ── SuccessView ───────────────────────────────────────────────────────────────
 
 const SuccessView = (() => {
   const ID = "success-modal";
-  function open(order) {
-    UIUtils.setHtml("success-modal-content", Components.orderSuccess(order));
+  function open(order, waUrl, waOpened) {
+    UIUtils.setHtml(
+      "success-modal-content",
+      Components.orderSuccess(order, waUrl, waOpened),
+    );
     UIUtils.openModal(ID);
   }
   function close() {
@@ -485,11 +715,25 @@ const WishlistView = (() => {
         ? Components.wishlistEmpty()
         : products.map(Components.wishlistItem).join(""),
     );
+    document
+      .getElementById("wishlist-footer")
+      ?.classList.toggle("hidden", products.length === 0);
 
-    // Re-render grid agar icon ❤️ ikut update
+    _syncWishBtns();
+  }
 
-    // Update tombol wishlist di modal jika sedang terbuka
-    _syncModalBtn();
+  /** Kirim daftar wishlist + link pemulihannya lewat WhatsApp (pilih chat sendiri). */
+  function share() {
+    const products = WishlistService.getProducts();
+    if (products.length === 0) return;
+    const store = StoreService.get()?.name || "Yanti Store";
+    const lines = products.map(
+      (p) => `• ${p.name} — ${formatRp(p.price)}${p.stock === 0 ? " (stok habis)" : ""}`,
+    );
+    const text =
+      `❤️ Wishlist ${store}\n${lines.join("\n")}\n\n` +
+      `Buka lagi daftar ini: ${WishlistService.shareUrl()}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   }
 
   function _setBadge(id, count) {
@@ -497,18 +741,6 @@ const WishlistView = (() => {
     if (!el) return;
     el.textContent = count;
     el.classList.toggle("hidden", count === 0);
-  }
-
-  function _syncModalBtn() {
-    const container = document.querySelector(".pmodal__actions .btn-wishlist");
-    if (!container) return;
-    const productId = parseInt(
-      container.getAttribute("onclick")?.match(/\d+/)?.[0],
-    );
-    if (!productId) return;
-    const isWish = WishlistService.has(productId);
-    container.className = `btn-wishlist ${isWish ? "btn-wishlist--active" : ""}`;
-    container.innerHTML = `${isWish ? "❤️" : "🤍"} <span>${isWish ? "Tersimpan" : "Wishlist"}</span>`;
   }
 
   function open() {
@@ -535,9 +767,6 @@ const WishlistView = (() => {
     WishlistService.toggle(productId);
     const p = ProductService.getById(productId);
 
-    // Update SEMUA tombol wishlist untuk produk ini — langsung tanpa re-render grid
-    _updateAllWishBtns(productId, !wasWish);
-
     UIUtils.showToast(
       wasWish
         ? `🤍 ${p?.name} dihapus dari wishlist`
@@ -545,22 +774,24 @@ const WishlistView = (() => {
     );
   }
 
-  function _updateAllWishBtns(productId, isWish) {
-    // Update tombol bulat di product card
-    document
-      .querySelectorAll(`.btn-wishlist-circle[onclick*="${productId}"]`)
-      .forEach((btn) => {
-        btn.className = `btn-wishlist-circle ${isWish ? "btn-wishlist-circle--active" : ""}`;
-        btn.innerHTML = isWish ? "❤️" : "🤍";
-      });
-
-    // Update tombol di product modal (jika terbuka)
-    document
-      .querySelectorAll(`.btn-wishlist-pill[onclick*="${productId}"]`)
-      .forEach((btn) => {
-        btn.className = `btn-wishlist-pill ${isWish ? "btn-wishlist-pill--active" : ""}`;
-        btn.innerHTML = `${isWish ? "❤️" : "🤍"} <span>${isWish ? "Tersimpan" : "Wishlist"}</span>`;
-      });
+  /** Samakan semua tombol wishlist (kartu, list, modal) dengan isi wishlist, tanpa render ulang grid. */
+  function _syncWishBtns() {
+    document.querySelectorAll("[data-wish-id]").forEach((btn) => {
+      const isWish = WishlistService.has(Number(btn.dataset.wishId));
+      const isPill = btn.classList.contains("btn-wishlist-pill");
+      btn.classList.toggle(
+        isPill ? "btn-wishlist-pill--active" : "btn-wishlist-circle--active",
+        isWish,
+      );
+      btn.setAttribute(
+        "aria-label",
+        isWish ? "Hapus dari wishlist" : "Tambah ke wishlist",
+      );
+      // Pill dengan teks ("Tersimpan"/"Wishlist") vs. ikon saja.
+      btn.innerHTML = btn.querySelector("span")
+        ? Components.wishPillInner(isWish)
+        : Components.wishIcon(isWish);
+    });
   }
 
   function remove(productId) {
@@ -568,14 +799,25 @@ const WishlistView = (() => {
     UIUtils.showToast("🤍 Dihapus dari wishlist");
   }
 
+  // Produk yang sedang dipindah dari wishlist: baru dihapus dari wishlist
+  // setelah benar-benar masuk keranjang (bukan saat modal dibuka).
+  let _moving = null;
+
   function moveToCart(productId) {
-    WishlistService.remove(productId);
+    _moving = productId;
     close();
     ProductModalView.open(productId);
     UIUtils.showToast("🛒 Pilih varian untuk produk ini");
   }
 
+  /** Dipanggil ProductModalView setelah produk berhasil masuk keranjang. */
+  function addedToCart(productId) {
+    if (_moving === productId) WishlistService.remove(productId);
+    _moving = null;
+  }
+
   return Object.freeze({
+    share,
     render,
     open,
     close,
@@ -583,6 +825,7 @@ const WishlistView = (() => {
     toggle,
     remove,
     moveToCart,
+    addedToCart,
   });
 })();
 
@@ -594,6 +837,40 @@ const HeroView = (() => {
     UIUtils.setText("hero-count-fashion", `${counts.fashion} Produk`);
     UIUtils.setText("hero-count-beauty", `${counts.beauty} Produk`);
     UIUtils.setText("hero-count-promo", `${counts.promo} Promo`);
+    UIUtils.setText("stat-total", String(counts.fashion + counts.beauty));
+    _renderBrandNames();
+  }
+
+  /** Nama brand yang dijual per jenis (tanpa "Lainnya"). */
+  function _brandNames(type) {
+    const products = ProductService.getAll().filter(
+      (p) => type === "semua" || p.type === type,
+    );
+    return Catalog.brands(products)
+      .filter((b) => b.id !== "lainnya")
+      .map((b) => b.label);
+  }
+
+  // [data-brands="fashion|beauty|semua"]: "A · B · C", atau dengan
+  // data-join="and" untuk kalimat: "A, B dan C". Paling banyak 3 nama.
+  function _renderBrandNames() {
+    document.querySelectorAll("[data-brands]").forEach((el) => {
+      const names = _brandNames(el.dataset.brands);
+      const shown = names.slice(0, 3);
+      const more = names.length > shown.length;
+      let text;
+      if (el.dataset.join === "and") {
+        if (!names.length) text = "berbagai brand";
+        else if (more) text = `${shown.join(", ")}, dan lainnya`;
+        else if (shown.length === 1) text = shown[0];
+        else text = `${shown.slice(0, -1).join(", ")} dan ${shown.at(-1)}`;
+      } else {
+        text = shown.join(" · ") + (more ? " · dll" : "");
+        el.hidden = !names.length;
+      }
+      el.textContent = text;
+    });
+    UIUtils.setText("stat-brands", String(_brandNames("semua").length));
   }
   return Object.freeze({ render });
 })();

@@ -1,5 +1,23 @@
 /* ── Yanti Store — Stylesheet ── */
 
+/* FONTS: disimpan di situs sendiri (tanpa Google Fonts) supaya cepat di
+   sinyal lemah dan tetap tampil saat offline. Keduanya variable font,
+   jadi satu file mencakup semua ketebalan. Lisensi: SIL OFL 1.1. */
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("../fonts/dm-sans-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Playfair Display";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("../fonts/playfair-display-latin.woff2") format("woff2");
+}
+
 /* VARIABLES */
 :root {
   --rose: #f4b8c1;
@@ -8,7 +26,8 @@
   --cream: #fdf6f0;
   --dark: #2d1f2e;
   --mid: #7a5c7e;
-  --accent: #c084b0;
+  --accent: #c084b0; /* dekorasi: latar lembut, garis, gradien */
+  --accent-strong: #934f86; /* teks & tombol berisi teks putih (kontras ≥ 4.5:1) */
   --white: #fff;
   --font-display: "Playfair Display", serif;
   --font-body: "DM Sans", sans-serif;
@@ -124,7 +143,7 @@ button {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent), #a855a0);
+  background: linear-gradient(135deg, var(--accent-strong), #7d3f72);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -146,7 +165,7 @@ button {
   list-style: none;
 }
 .navbar__links a:hover {
-  color: var(--accent);
+  color: var(--accent-strong);
   transition: color 0.2s;
 }
 .navbar__right {
@@ -169,7 +188,7 @@ button {
   width: 140px;
 }
 .search-input:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-strong);
 }
 
 .search-pill {
@@ -187,8 +206,8 @@ button {
   white-space: nowrap;
 }
 .search-pill:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
 }
 
 .cart-btn {
@@ -222,7 +241,7 @@ button {
 }
 .cart-badge,
 .bottom-nav__badge {
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--white);
 }
 .wishlist-nav-badge {
@@ -313,7 +332,7 @@ button {
   margin-bottom: 16px;
 }
 .hero__title span {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .hero__desc {
   font-size: 0.9rem;
@@ -375,7 +394,7 @@ button {
 
 /* ── BUTTONS ── */
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent), #a855a0);
+  background: linear-gradient(135deg, var(--accent-strong), #7d3f72);
   color: var(--white);
   border: none;
   border-radius: var(--r-full);
@@ -416,7 +435,7 @@ button {
   transition: all 0.2s;
 }
 .btn-outline:hover {
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--white);
 }
 
@@ -433,8 +452,8 @@ button {
   white-space: nowrap;
 }
 .btn-reset:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
 }
 
 .btn-danger {
@@ -456,7 +475,7 @@ button {
 }
 
 .btn-add-cart {
-  background: linear-gradient(135deg, var(--accent), #a855a0);
+  background: linear-gradient(135deg, var(--accent-strong), #7d3f72);
   color: var(--white);
   border: none;
   border-radius: var(--r-sm);
@@ -498,47 +517,21 @@ button {
 }
 .pill.active,
 .pill:hover {
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--white);
 }
 
 .brand-pill {
   font-weight: 600;
 }
-.brand-pill--rabbani {
-  border-color: #1a5276;
-  color: #1a5276;
+/* Warna tiap brand diatur di admin, dikirim sebagai --brand. */
+.brand-pill[style*="--brand"] {
+  border-color: var(--brand);
+  color: var(--brand);
 }
-.brand-pill--rabbani.active,
-.brand-pill--rabbani:hover {
-  background: #1a5276;
-  color: #fff;
-}
-.brand-pill--nibras {
-  border-color: #6c3483;
-  color: #6c3483;
-}
-.brand-pill--nibras.active,
-.brand-pill--nibras:hover {
-  background: #6c3483;
-  color: #fff;
-}
-.brand-pill--wardah {
-  border-color: #1a7a4a;
-  color: #1a7a4a;
-}
-.brand-pill--wardah.active,
-.brand-pill--wardah:hover {
-  background: #1a7a4a;
-  color: #fff;
-}
-.brand-pill--lainnya {
-  border-color: var(--mid);
-  color: var(--mid);
-}
-.brand-pill--lainnya.active,
-.brand-pill--lainnya:hover {
-  background: var(--mid);
+.brand-pill[style*="--brand"].active,
+.brand-pill[style*="--brand"]:hover {
+  background: var(--brand);
   color: #fff;
 }
 
@@ -571,7 +564,7 @@ button {
 .filter-bar__active {
   font-size: 0.78rem;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-strong);
   background: rgba(192, 132, 176, 0.1);
   padding: 2px 10px;
   border-radius: var(--r-full);
@@ -595,7 +588,7 @@ button {
   max-width: 220px;
 }
 .sort-select:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-strong);
 }
 
 /* ── PRODUCT GRID ── */
@@ -625,6 +618,18 @@ button {
 .empty-state__text {
   margin-top: 14px;
   font-weight: 600;
+}
+.empty-state__sub {
+  margin-top: 6px;
+  font-size: 0.85rem;
+}
+/* Pesan "gagal memuat" ditaruh di dalam .product-grid: bentangkan selebar grid */
+.load-error {
+  grid-column: 1 / -1;
+}
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 /* ── PRODUCT CARD ── */
@@ -664,7 +669,7 @@ button {
   position: absolute;
   top: 10px;
   left: 10px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--white);
   font-size: 0.65rem;
   font-weight: 600;
@@ -713,7 +718,7 @@ button {
 .product-card__price {
   font-weight: 700;
   font-size: 0.9rem;
-  color: var(--accent);
+  color: var(--accent-strong);
   margin-bottom: 10px;
 }
 
@@ -877,7 +882,7 @@ button {
 .pmodal__price {
   font-size: 1.4rem;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-strong);
   margin-bottom: 12px;
 }
 .pmodal__desc {
@@ -926,12 +931,12 @@ button {
   transition: all 0.18s;
 }
 .option-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
 }
 .option-btn.active {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
   color: var(--white);
   font-weight: 600;
 }
@@ -1098,7 +1103,7 @@ button {
 }
 .cart-item__price {
   font-size: 0.76rem;
-  color: var(--accent);
+  color: var(--accent-strong);
   margin-top: 3px;
 }
 .cart-item__controls {
@@ -1138,7 +1143,7 @@ button {
 .cart-checkbox {
   width: 16px;
   height: 16px;
-  accent-color: var(--accent);
+  accent-color: var(--accent-strong);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -1155,7 +1160,7 @@ button {
   border: 1.5px solid var(--accent);
   border-radius: 7px;
   background: var(--white);
-  color: var(--accent);
+  color: var(--accent-strong);
   font-size: 0.95rem;
   display: flex;
   align-items: center;
@@ -1198,7 +1203,7 @@ button {
 .cart-actions__select-all input[type="checkbox"] {
   width: 16px;
   height: 16px;
-  accent-color: var(--accent);
+  accent-color: var(--accent-strong);
   cursor: pointer;
 }
 .cart-actions__right {
@@ -1208,7 +1213,7 @@ button {
 }
 .cart-actions__selected-info {
   font-size: 0.78rem;
-  color: var(--accent);
+  color: var(--accent-strong);
   font-weight: 600;
 }
 .cart-actions__delete-btn {
@@ -1287,7 +1292,7 @@ button {
 }
 .order-summary-item span:last-child {
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-strong);
   white-space: nowrap;
 }
 .order-summary__total {
@@ -1299,7 +1304,7 @@ button {
   border-top: 1px solid #e5d5f0;
 }
 .order-summary__total span:last-child {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .form-group {
@@ -1325,7 +1330,7 @@ button {
   resize: vertical;
 }
 .form-input:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-strong);
 }
 .modal-actions {
   display: flex;
@@ -1417,7 +1422,7 @@ button {
 }
 .order-success__item span:last-child {
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-strong);
   white-space: nowrap;
 }
 .order-success__total {
@@ -1429,7 +1434,7 @@ button {
   border-top: 1px solid #e5d5f0;
 }
 .order-success__total span:last-child {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .order-success__note {
   font-size: 0.82rem;
@@ -1471,7 +1476,7 @@ button {
 }
 .wishlist-item__price {
   font-size: 0.8rem;
-  color: var(--accent);
+  color: var(--accent-strong);
   font-weight: 600;
   margin: 4px 0 8px;
 }
@@ -1525,7 +1530,7 @@ button {
 .stat__number {
   font-size: 1.9rem;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .stat__label {
   font-size: 0.72rem;
@@ -1592,7 +1597,7 @@ button {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent), #a855a0);
+  background: linear-gradient(135deg, var(--accent-strong), #7d3f72);
   color: #fff;
   border: none;
   font-size: 1.2rem;
@@ -1655,7 +1660,7 @@ button {
 }
 .bottom-nav__item:hover,
 .bottom-nav__item.active {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .bottom-nav__icon {
   font-size: 1.4rem;
@@ -1770,7 +1775,7 @@ button {
 .featured-section__see-all {
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-strong);
   text-decoration: none;
   transition: opacity 0.2s;
   white-space: nowrap;
@@ -1832,11 +1837,11 @@ button {
   white-space: nowrap;
 }
 .shop-tab:hover {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .shop-tab.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
+  color: var(--accent-strong);
+  border-bottom-color: var(--accent-strong);
 }
 
 .shop-filter-row {
@@ -1990,7 +1995,7 @@ button {
     transform: translateY(-2px);
   }
   .bottom-nav__item.active .bottom-nav__label {
-    color: var(--accent);
+    color: var(--accent-strong);
     font-weight: 700;
   }
   .bottom-nav__icon {
@@ -2271,8 +2276,8 @@ button {
   font-family: var(--font-body);
 }
 .price-preset:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
   background: rgba(192, 132, 176, 0.06);
 }
 
@@ -2282,7 +2287,7 @@ button {
   align-items: center;
   gap: 5px;
   background: rgba(192, 132, 176, 0.12);
-  color: var(--accent);
+  color: var(--accent-strong);
   border-radius: var(--r-full);
   padding: 3px 10px;
   font-size: 0.75rem;
@@ -2293,7 +2298,7 @@ button {
   background: none;
   border: none;
   cursor: pointer;
-  color: var(--accent);
+  color: var(--accent-strong);
   font-size: 0.7rem;
   opacity: 0.7;
   padding: 0;
@@ -2330,11 +2335,11 @@ button {
 }
 .view-btn.active {
   background: var(--white);
-  color: var(--accent);
+  color: var(--accent-strong);
   box-shadow: 0 1px 4px rgba(122, 92, 126, 0.15);
 }
 .view-btn:hover:not(.active) {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 /* ── Product List View ────────────────────────────────── */
@@ -2403,7 +2408,7 @@ button {
 .product-list-item__price {
   font-size: 1.05rem;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .product-list-item__actions {
@@ -2450,4 +2455,476 @@ button {
   .product-list-item__desc {
     display: none;
   }
+}
+
+/* ── PRODUCT PHOTOS (v0.2) ── */
+.product-card__img,
+.pmodal__img,
+.cart-item__img,
+.wishlist-item__img,
+.product-list-item__img {
+  overflow: hidden;
+}
+.media-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pmodal__img--photo {
+  height: auto;
+  aspect-ratio: 1;
+  max-height: 60vh;
+}
+
+/* Variant that is sold out: still clickable to see it, but crossed out */
+.option-btn--soldout {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.option-btn--soldout.active {
+  opacity: 0.75;
+}
+.pmodal__btn-cart.is-disabled,
+.pmodal__btn-cart:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.pmodal__share {
+  margin-top: 12px;
+  width: 100%;
+  padding: 10px;
+  border: 1.5px dashed #d9c6e6;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--mid);
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+.pmodal__share:hover {
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
+}
+
+/* ── ORDER FORM: delivery & payment choices ── */
+.choice-group {
+  border: 0;
+  padding: 0;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  border: 1.5px solid #e5d5f0;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-size: 0.88rem;
+  background: var(--white);
+}
+.choice:has(input:checked) {
+  border-color: var(--accent-strong);
+  background: #fbf3f8;
+}
+.choice input {
+  accent-color: var(--accent-strong);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.choice small {
+  display: block;
+  color: var(--mid);
+  font-size: 0.76rem;
+}
+.choice--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+#order-zone {
+  margin: 0 0 6px;
+}
+.order-summary__sub {
+  color: var(--mid);
+}
+.order-summary__sub span:last-child {
+  color: var(--mid);
+  font-weight: 500;
+}
+.order-success__meta {
+  font-size: 0.82rem;
+  color: var(--mid);
+  margin: 10px 0;
+}
+.order-success__bank {
+  white-space: pre-line;
+  text-align: left;
+  font-size: 0.85rem;
+  background: #fff8e8;
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+  margin-bottom: 10px;
+}
+
+/* ── STORE INFO (Tentang Kami) ── */
+.store-info {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  color: var(--mid);
+  font-size: 0.9rem;
+  margin-bottom: 28px;
+}
+.store-info p {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.store-info__link {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+/* ══════════════════════════════════════
+   POLISH v0.2.1 — hasil review UI
+   ══════════════════════════════════════ */
+
+/* ── Filter: kategori + panel bawah (HP) ── */
+.filter-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.filter-sheet__head,
+.filter-sheet__foot,
+.filter-sheet-overlay,
+.filter-open-btn {
+  display: none;
+}
+/* Layar lebar: label & tombol filter rata kiri, satu garis dengan judulnya */
+.shop-filter-row .pills {
+  justify-content: flex-start;
+}
+
+.sort-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.filter-open-btn {
+  position: relative;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid #e5d5f0;
+  border-radius: var(--r-sm);
+  background: var(--white);
+  color: var(--dark);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.filter-open-btn__badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-full);
+  background: var(--accent-strong);
+  color: var(--white);
+  font-size: 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.filter-open-btn__badge.hidden {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .shop-filter-row {
+    padding: 10px 0 12px;
+  }
+  .filter-cat .shop-filter-label {
+    display: none;
+  }
+  /* Kategori: satu baris, geser ke samping */
+  #category-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 2px 16px 4px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  #category-pills::-webkit-scrollbar {
+    display: none;
+  }
+  /* Area geser memotong ::after, jadi tinggi tombol sendiri yang 44px */
+  #category-pills .pill {
+    min-height: 44px;
+  }
+
+  .filter-open-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  /* Baris urutan: muat selebar layar, pilihan urutan yang menyempit */
+  .sort-controls {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .sort-controls .sort-select {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+  }
+  .sort-controls .filter-bar__count {
+    white-space: nowrap;
+  }
+
+  .filter-sheet-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(45, 31, 46, 0.45);
+    z-index: 209;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+  }
+  .filter-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 210;
+    max-height: 85vh;
+    overflow-y: auto;
+    background: var(--white);
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    padding: 0 20px;
+    gap: 18px;
+    transform: translateY(100%);
+    visibility: hidden;
+    transition:
+      transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+      visibility 0.3s;
+  }
+  body.filter-open {
+    overflow: hidden;
+  }
+  body.filter-open .filter-sheet {
+    transform: none;
+    visibility: visible;
+  }
+  body.filter-open .filter-sheet-overlay {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .filter-sheet__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: var(--white);
+    padding: 12px 0 4px;
+    z-index: 1;
+  }
+  .filter-sheet__title {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    color: var(--dark);
+  }
+  .filter-sheet__close {
+    width: 44px;
+    height: 44px;
+    margin-right: -10px;
+    border: none;
+    background: none;
+    color: var(--mid);
+    font-size: 1.2rem;
+    cursor: pointer;
+  }
+  .filter-sheet__foot {
+    display: flex;
+    gap: 10px;
+    position: sticky;
+    bottom: 0;
+    background: var(--white);
+    padding: 12px 0 calc(14px + env(safe-area-inset-bottom));
+    border-top: 1px solid #f0e8f5;
+  }
+  .filter-sheet__foot .btn-outline {
+    flex: 1;
+    border-radius: var(--r-md);
+  }
+  .filter-sheet__foot .btn-primary {
+    flex: 2;
+    border-radius: var(--r-md);
+  }
+}
+
+/* ── Pencarian kosong: beri jalan keluar ── */
+.empty-state__btn {
+  margin-top: 16px;
+  min-height: 44px;
+}
+
+/* ── Form pesan: error tepat di bawah kolomnya ── */
+.form-input.is-invalid {
+  border-color: #dc2626;
+  background: #fff5f5;
+}
+.field-error {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #b91c1c;
+}
+.field-error::before {
+  content: "⚠️ ";
+}
+#order-zone + .field-error {
+  margin: -2px 0 8px;
+}
+
+/* ── Modal produk: tombol beli selalu terlihat ── */
+.pmodal__share {
+  margin-top: 4px;
+  min-height: 44px;
+}
+.pmodal__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 16px -20px -32px;
+  padding: 12px 20px calc(14px + env(safe-area-inset-bottom));
+  background: var(--white);
+  border-top: 1px solid #f5eefa;
+  box-shadow: 0 -6px 16px rgba(122, 92, 126, 0.08);
+}
+
+/* ── Area sentuh minimal 44×44 ──
+   Ukuran yang terlihat tetap; area tekan diperluas dengan ::after. */
+.qty-btn,
+.view-btn,
+.btn-wishlist-circle,
+.pill,
+.price-preset,
+.btn-reset,
+.option-btn {
+  position: relative;
+}
+.qty-btn::after,
+.view-btn::after,
+.btn-wishlist-circle::after,
+.pill::after,
+.price-preset::after,
+.btn-reset::after,
+.option-btn::after {
+  content: "";
+  position: absolute;
+}
+.qty-btn {
+  width: 32px;
+  height: 32px;
+}
+.qty-btn::after {
+  inset: -6px;
+}
+.view-btn::after {
+  inset: -7px -6px;
+}
+.btn-wishlist-circle::after {
+  inset: -5px;
+}
+.pill {
+  padding: 8px 16px;
+}
+.pill::after,
+.option-btn::after {
+  inset: -4px 0;
+}
+.price-preset {
+  padding: 8px 14px;
+  font-size: 0.78rem;
+}
+.price-preset::after,
+.btn-reset::after {
+  inset: -6px 0;
+}
+.btn-reset {
+  padding: 7px 14px;
+}
+.cart-sidebar__close {
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cart-item__remove {
+  width: 44px;
+  height: 44px;
+  margin: -12px -12px 0 0;
+  color: var(--mid);
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sort-select {
+  min-height: 44px;
+}
+
+/* ── Wishlist: simpan ke WhatsApp ── */
+.wishlist-footer__hint {
+  font-size: 0.8rem;
+  color: var(--mid);
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+.wishlist-item__remove {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  margin-right: -10px;
+  color: var(--mid);
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Wishlist: produk yang stoknya habis tetap disimpan */
+.wishlist-item--soldout .wishlist-item__img {
+  opacity: 0.55;
+}
+.wishlist-item__soldout {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: var(--r-full);
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+/* Toast boleh dua baris: pesan panjang tidak terpotong di HP */
+.toast {
+  white-space: normal;
+  width: max-content;
+  line-height: 1.4;
+  text-align: center;
+}
+.wishlist-item--soldout .wishlist-item__actions {
+  justify-content: flex-end;
 }

@@ -4,14 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Yanti Store</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="preload" href="assets/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/playfair-display-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="assets/css/style.css" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#c084b0" />
+    <link rel="icon" href="assets/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
   </head>
   <body>
     <!-- NAVBAR -->
@@ -55,13 +54,15 @@
     <section class="hero">
       <div class="hero__inner">
         <div class="fade-in-up">
-          <p class="hero__label">✨ Koleksi Terbaru 2025</p>
+          <p class="hero__label">✨ Koleksi Terbaru</p>
           <h1 class="hero__title">
             Fashion & Beauty<br /><span>Terbaik Untukmu</span>
           </h1>
           <p class="hero__desc">
-            Koleksi muslim fashion Rabbani & Nibras, plus kosmetik halal Wardah
-            pilihan. Semua tersedia di Yanti Store, Lampung.
+            Koleksi muslim fashion
+            <span data-brands="fashion" data-join="and">Rabbani & Nibras</span>,
+            plus kosmetik halal
+            <span data-brands="beauty" data-join="and">Wardah</span> pilihan. Semua tersedia di Yanti Store, Lampung.
           </p>
           <div class="hero__actions">
             <a href="shop.html" class="btn-primary">Belanja Sekarang</a>
@@ -83,7 +84,7 @@
             <div class="hero__card">
               <span class="hero__card-emoji">🏷️</span>
               <p class="hero__card-name">Brand Pilihan</p>
-              <p class="hero__card-count">Rabbani · Nibras · Wardah</p>
+              <p class="hero__card-count" data-brands="semua">Rabbani · Nibras · Wardah</p>
             </div>
             <div class="hero__card">
               <span class="hero__card-emoji">🔥</span>
@@ -102,7 +103,7 @@
           <div class="featured-section__title-group">
             <h2 class="featured-section__title">👗 Muslim Fashion</h2>
             <span class="featured-section__tag featured-section__tag--fashion"
-              >Rabbani · Nibras</span
+              data-brands="fashion">Rabbani · Nibras</span
             >
           </div>
           <a href="shop.html?type=fashion" class="featured-section__see-all"
@@ -122,7 +123,7 @@
           <div class="featured-section__title-group">
             <h2 class="featured-section__title">💄 Kosmetik Halal</h2>
             <span class="featured-section__tag featured-section__tag--beauty"
-              >Wardah</span
+              data-brands="beauty">Wardah</span
             >
           </div>
           <a href="shop.html?type=beauty" class="featured-section__see-all"
@@ -139,24 +140,36 @@
         <div class="section-divider"></div>
         <h2 class="about-section__title">Tentang Kami</h2>
         <p class="about-section__text">
-          Yanti Store berlokasi di Lampung. Kami menghadirkan koleksi
-          <strong>Rabbani</strong> dan <strong>Nibras</strong> untuk fashion
-          muslim, serta <strong>Wardah</strong> untuk kosmetik halal pilihan.
+          Yanti Store berlokasi di Lampung. Kami menghadirkan fashion muslim
+          <strong data-brands="fashion" data-join="and">Rabbani dan Nibras</strong>,
+          serta kosmetik halal
+          <strong data-brands="beauty" data-join="and">Wardah</strong> pilihan.
           Berbelanja mudah, langsung pesan via WhatsApp, dan kami antar ke
           rumahmu.
         </p>
+        <div class="store-info" id="store-info">
+          <p>📍 <span data-store="address">Lampung</span></p>
+          <p>🕐 <span data-store="hours">-</span></p>
+          <p>
+            <a class="store-info__link hidden" id="store-maps" href="#" target="_blank" rel="noopener"
+              >🗺️ Lihat di Google Maps</a>
+            <a class="store-info__link" id="store-wa" href="#" target="_blank" rel="noopener"
+              >💬 Chat WhatsApp</a>
+          </p>
+        </div>
         <div class="stats-grid">
           <div>
-            <p class="stat__number" id="stat-total">32+</p>
+            <p class="stat__number" id="stat-total">–</p>
             <p class="stat__label">Produk Pilihan</p>
           </div>
           <div>
-            <p class="stat__number">500+</p>
-            <p class="stat__label">Pelanggan Puas</p>
+            <p class="stat__number" id="stat-brands">3</p>
+            <p class="stat__label">Brand Pilihan</p>
           </div>
           <div>
-            <p class="stat__number">3+</p>
-            <p class="stat__label">Tahun Berdiri</p>
+            <!-- Hanya tulis angka yang benar (mis. jumlah pelanggan asli). -->
+            <p class="stat__number">COD</p>
+            <p class="stat__label">Bayar di Tempat</p>
           </div>
         </div>
       </div>
@@ -164,14 +177,16 @@
 
     <!-- FOOTER -->
     <footer class="footer">
-      <p class="footer__brand">🕌 Yanti Store</p>
+      <p class="footer__brand">🕌 <span data-store="name">Yanti Store</span></p>
       <p>
-        Lampung, Indonesia &nbsp;|&nbsp; WA:
-        <a class="footer__link" href="https://wa.me/6281234567890"
-          >0812-XXXX-XXXX</a
-        >
+        <span data-store="address">Lampung, Indonesia</span> &nbsp;|&nbsp; WA:
+        <a class="footer__link" id="footer-wa" href="#" target="_blank" rel="noopener"
+          data-store="wa">-</a>
       </p>
-      <p class="footer__copy">© 2025 Yanti Store. Semua hak dilindungi.</p>
+      <p class="footer__copy">
+        © <span id="footer-year">2026</span> <span data-store="name">Yanti Store</span>.
+        Semua hak dilindungi.
+      </p>
     </footer>
 
     <!-- CART -->
@@ -183,7 +198,7 @@
     <aside class="cart-sidebar" id="cart-sidebar">
       <div class="cart-sidebar__header">
         <h3 class="cart-sidebar__title">🛍️ Keranjang</h3>
-        <button class="cart-sidebar__close" onclick="CartView.close()">
+        <button class="cart-sidebar__close" onclick="CartView.close()" aria-label="Tutup keranjang">
           ✕
         </button>
       </div>
@@ -239,14 +254,48 @@
             autocomplete="tel"
           />
         </div>
-        <div class="form-group">
-          <label class="form-label" for="order-address"
+        <fieldset class="form-group choice-group">
+          <legend class="form-label">Pengiriman</legend>
+          <label class="choice">
+            <input type="radio" name="order-delivery" value="ambil" checked
+              onchange="OrderView.refresh()" />
+            <span>🏪 Ambil di toko <small>Gratis</small></span>
+          </label>
+          <label class="choice" id="choice-antar">
+            <input type="radio" name="order-delivery" value="antar"
+              onchange="OrderView.refresh()" />
+            <span>🛵 Diantar ke rumah <small>sekitar toko</small></span>
+          </label>
+          <select class="form-input hidden" id="order-zone" aria-label="Pilih zona pengiriman"
+            onchange="OrderView.refresh()"></select>
+          <label class="choice">
+            <input type="radio" name="order-delivery" value="luar"
+              onchange="OrderView.refresh()" />
+            <span>📦 Luar daerah <small>ongkir dikonfirmasi via WA</small></span>
+          </label>
+        </fieldset>
+        <fieldset class="form-group choice-group">
+          <legend class="form-label">Pembayaran</legend>
+          <label class="choice" id="choice-cod">
+            <input type="radio" name="order-payment" value="cod" checked
+              onchange="OrderView.refresh()" />
+            <span>💵 Bayar di tempat (COD)</span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="order-payment" value="transfer"
+              onchange="OrderView.refresh()" />
+            <span>🏦 Transfer / QRIS <small>info rekening dikirim setelah pesan</small></span>
+          </label>
+        </fieldset>
+        <div class="form-group" id="order-address-group">
+          <label class="form-label" for="order-address" id="order-address-label"
             >Alamat Pengiriman</label
           >
           <textarea
             class="form-input"
             id="order-address"
             rows="3"
+            autocomplete="street-address"
             placeholder="Jl. Contoh No.1, Kecamatan, Kota"
           ></textarea>
         </div>
@@ -262,6 +311,7 @@
         <div class="modal-actions">
           <button
             class="btn-primary btn-primary--green btn-primary--full"
+            id="order-submit-btn"
             onclick="OrderView.submit()"
           >
             📲 Pesan via WhatsApp
@@ -316,11 +366,23 @@
     <aside class="cart-sidebar" id="wishlist-sidebar">
       <div class="cart-sidebar__header">
         <h3 class="cart-sidebar__title">❤️ Wishlist</h3>
-        <button class="cart-sidebar__close" onclick="WishlistView.close()">
+        <button class="cart-sidebar__close" onclick="WishlistView.close()" aria-label="Tutup wishlist">
           ✕
         </button>
       </div>
       <div class="cart-sidebar__body" id="wishlist-items-list"></div>
+      <div class="cart-sidebar__footer hidden" id="wishlist-footer">
+        <p class="wishlist-footer__hint">
+          Kirim ke chat Anda sendiri supaya daftar ini tidak hilang saat ganti HP,
+          atau bagikan ke keluarga.
+        </p>
+        <button
+          class="btn-primary btn-primary--green btn-primary--full"
+          onclick="WishlistView.share()"
+        >
+          📲 Simpan ke WhatsApp
+        </button>
+      </div>
     </aside>
 
     <!-- TOAST -->
@@ -376,6 +438,7 @@
     <script src="src/models/models.js"></script>
     <script src="src/repositories/product.repository.js"></script>
     <script src="src/services/product.service.js"></script>
+    <script src="src/services/store.service.js"></script>
     <script src="src/services/cart.service.js"></script>
     <script src="src/services/order.service.js"></script>
     <script src="src/services/wishlist.service.js"></script>
@@ -383,6 +446,7 @@
     <script src="src/utils/ui.utils.js"></script>
     <script src="src/ui/components/components.js"></script>
     <script src="src/ui/views/views.js"></script>
+    <script src="src/common.js"></script>
     <script src="src/app.js"></script>
   </body>
 </html>

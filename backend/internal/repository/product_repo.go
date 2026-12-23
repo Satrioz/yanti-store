@@ -1,73 +1,209 @@
 package repository
 
 import (
+	"database/sql"
 	"fmt"
-    "github.com/Satrioz/yanti-store/internal/domain"
+	"strings"
+	"time"
+
+	"github.com/Satrioz/yanti-store/internal/domain"
 )
 
+// ProductRepository defines the contract for product data access.
 type ProductRepository interface {
-	FindAll() ([]domain.Product, error)
+	// FindAll returns products with their variants. includeArchived=false
+	// returns only products visible in the shop.
+	FindAll(includeArchived bool) ([]domain.Product, error)
 	FindByID(id int) (*domain.Product, error)
+	// Save inserts (ID == 0) or updates a product and replaces its variants:
+	// variants with an ID are updated, without an ID inserted, and existing
+	// ones missing from p.Variants deleted. Returns the product ID.
+	Save(p *domain.Product) (int, error)
+	SetActive(id int, active bool) error
+	SetImage(id int, image, thumb string) error
 }
 
-type inMemoryProductRepo struct {
-	products []domain.Product
+type sqlProductRepo struct{ db *sql.DB }
+
+// NewProductRepository returns a SQLite-backed ProductRepository.
+func NewProductRepository(db *sql.DB) ProductRepository {
+	return &sqlProductRepo{db: db}
 }
 
-func NewProductRepository() ProductRepository {
-	return &inMemoryProductRepo{products: seedProducts()}
+const productCols = `id, name, type, category, brand, price, emoji, badge, description, image, thumb, active`
+
+func scanProduct(row interface{ Scan(...any) error }) (domain.Product, error) {
+	var p domain.Product
+	err := row.Scan(&p.ID, &p.Name, &p.Type, &p.Category, &p.Brand, &p.Price,
+		&p.Emoji, &p.Badge, &p.Desc, &p.Image, &p.Thumb, &p.Active)
+	return p, err
 }
 
-func (r *inMemoryProductRepo) FindAll() ([]domain.Product, error) {
-	return r.products, nil
+func (r *sqlProductRepo) FindAll(includeArchived bool) ([]domain.Product, error) {
+	q := `SELECT ` + productCols + ` FROM products`
+	if !includeArchived {
+		q += ` WHERE active = 1`
+	}
+	q += ` ORDER BY id`
+
+	rows, err := r.db.Query(q)
+	if err != nil {
+		return nil, fmt.Errorf("query products: %w", err)
+	}
+	var products []domain.Product
+	for rows.Next() {
+		p, err := scanProduct(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		products = append(products, p)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Rows are closed before the next query: the pool has one connection.
+	byProduct, err := r.variantsByProduct("")
+	if err != nil {
+		return nil, err
+	}
+	for i := range products {
+		products[i].Variants = byProduct[products[i].ID]
+		if products[i].Variants == nil {
+			products[i].Variants = []domain.Variant{}
+		}
+		products[i].SumStock()
+	}
+	return products, nil
 }
 
-func (r *inMemoryProductRepo) FindByID(id int) (*domain.Product, error) {
-	for _, p := range r.products {
-		if p.ID == id {
-			return &p, nil
+func (r *sqlProductRepo) FindByID(id int) (*domain.Product, error) {
+	p, err := scanProduct(r.db.QueryRow(`SELECT `+productCols+` FROM products WHERE id = ?`, id))
+	if err == sql.ErrNoRows {
+		return nil, domain.NewError(domain.ErrNotFound, "produk %d tidak ditemukan", id)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("query product %d: %w", id, err)
+	}
+	byProduct, err := r.variantsByProduct(fmt.Sprintf("WHERE product_id = %d", id))
+	if err != nil {
+		return nil, err
+	}
+	p.Variants = byProduct[id]
+	if p.Variants == nil {
+		p.Variants = []domain.Variant{}
+	}
+	p.SumStock()
+	return &p, nil
+}
+
+// variantsByProduct loads variants grouped by product. where must be a
+// trusted, code-built clause.
+func (r *sqlProductRepo) variantsByProduct(where string) (map[int][]domain.Variant, error) {
+	rows, err := r.db.Query(`SELECT id, product_id, color, size, stock FROM product_variants ` +
+		where + ` ORDER BY product_id, sort_order, id`)
+	if err != nil {
+		return nil, fmt.Errorf("query variants: %w", err)
+	}
+	defer rows.Close()
+	out := make(map[int][]domain.Variant)
+	for rows.Next() {
+		var v domain.Variant
+		if err := rows.Scan(&v.ID, &v.ProductID, &v.Color, &v.Size, &v.Stock); err != nil {
+			return nil, err
+		}
+		out[v.ProductID] = append(out[v.ProductID], v)
+	}
+	return out, rows.Err()
+}
+
+func (r *sqlProductRepo) Save(p *domain.Product) (int, error) {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+
+	now := time.Now().Unix()
+	id := p.ID
+	if id == 0 {
+		res, err := tx.Exec(`INSERT INTO products
+			(name, type, category, brand, price, emoji, badge, description, image, thumb, active, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+			p.Name, p.Type, p.Category, p.Brand, p.Price, p.Emoji, p.Badge, p.Desc, p.Image, p.Thumb, now, now)
+		if err != nil {
+			return 0, fmt.Errorf("insert product: %w", err)
+		}
+		last, _ := res.LastInsertId()
+		id = int(last)
+	} else {
+		res, err := tx.Exec(`UPDATE products SET name = ?, type = ?, category = ?, brand = ?, price = ?,
+			emoji = ?, badge = ?, description = ?, updated_at = ? WHERE id = ?`,
+			p.Name, p.Type, p.Category, p.Brand, p.Price, p.Emoji, p.Badge, p.Desc, now, id)
+		if err != nil {
+			return 0, fmt.Errorf("update product: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return 0, domain.NewError(domain.ErrNotFound, "produk %d tidak ditemukan", id)
 		}
 	}
-	return nil, fmt.Errorf("product with id %d not found", id)
+
+	// Replace variants.
+	keep := []string{}
+	for i, v := range p.Variants {
+		if v.ID != 0 {
+			res, err := tx.Exec(`UPDATE product_variants SET color = ?, size = ?, stock = ?, sort_order = ?
+				WHERE id = ? AND product_id = ?`, v.Color, v.Size, v.Stock, i, v.ID, id)
+			if err != nil {
+				return 0, variantErr(err)
+			}
+			if n, _ := res.RowsAffected(); n == 1 {
+				keep = append(keep, fmt.Sprint(v.ID))
+				continue
+			}
+			// Unknown ID (e.g. stale form): insert it as new below.
+		}
+		res, err := tx.Exec(`INSERT INTO product_variants (product_id, color, size, stock, sort_order)
+			VALUES (?, ?, ?, ?, ?)`, id, v.Color, v.Size, v.Stock, i)
+		if err != nil {
+			return 0, variantErr(err)
+		}
+		last, _ := res.LastInsertId()
+		keep = append(keep, fmt.Sprint(last))
+	}
+	del := `DELETE FROM product_variants WHERE product_id = ?`
+	if len(keep) > 0 {
+		del += ` AND id NOT IN (` + strings.Join(keep, ",") + `)` // ints only
+	}
+	if _, err := tx.Exec(del, id); err != nil {
+		return 0, fmt.Errorf("delete variants: %w", err)
+	}
+	return id, tx.Commit()
 }
 
-func seedProducts() []domain.Product {
-	return []domain.Product{
-		// ── FASHION · RABBANI ────────────────────────────────────────────
-		{ID: 1,  Type: "fashion", Category: "wanita", Brand: "rabbani", Price: 285000, Stock: 15, Emoji: "👗", Badge: "Terlaris", Name: "Gamis Rabbani Syar'i Premium",    Desc: "Koleksi signature Rabbani, bahan jersey premium anti-kusut. Tersedia warna cerah dan netral."},
-		{ID: 2,  Type: "fashion", Category: "wanita", Brand: "rabbani", Price: 89000,  Stock: 32, Emoji: "🧣", Badge: "Baru",     Name: "Hijab Rabbani Instant Bergo",     Desc: "Bergo instan praktis, bahan kaos lembut nyaman seharian. Tidak geser, tidak licin."},
-		{ID: 3,  Type: "fashion", Category: "pria",   Brand: "rabbani", Price: 215000, Stock: 8,  Emoji: "👔", Badge: "Terlaris", Name: "Koko Rabbani Executive",          Desc: "Koko eksklusif bordir halus di bagian dada dan manset. Tampil rapi & elegan."},
-		{ID: 4,  Type: "fashion", Category: "anak",   Brand: "rabbani", Price: 165000, Stock: 20, Emoji: "🧒", Badge: "Baru",     Name: "Setelan Rabbani Anak Laki",       Desc: "Setelan koko + celana anak premium. Bahan katun halus ramah kulit anak."},
-		{ID: 5,  Type: "fashion", Category: "wanita", Brand: "rabbani", Price: 195000, Stock: 5,  Emoji: "👚", Badge: "Promo",    Name: "Tunik Rabbani Casual",            Desc: "Diskon 25%! Tunik kasual bahan spandek premium. Potongan A-line nyaman."},
-		{ID: 6,  Type: "fashion", Category: "wanita", Brand: "rabbani", Price: 320000, Stock: 12, Emoji: "🕌", Badge: "",         Name: "Mukena Rabbani Set Eksklusif",    Desc: "Mukena premium + tas cantik. Motif bordir mewah di bagian kerudung."},
-		{ID: 7,  Type: "fashion", Category: "pria",   Brand: "rabbani", Price: 175000, Stock: 18, Emoji: "👖", Badge: "",         Name: "Celana Rabbani Chino Muslim",     Desc: "Chino kasual pria muslim, bahan katun twill adem & nyaman."},
-		{ID: 8,  Type: "fashion", Category: "anak",   Brand: "rabbani", Price: 185000, Stock: 3,  Emoji: "👧", Badge: "Promo",    Name: "Gamis Anak Rabbani Bordir",       Desc: "Diskon 20%! Gamis anak motif bordir bunga cantik."},
-		// ── FASHION · NIBRAS ─────────────────────────────────────────────
-		{ID: 9,  Type: "fashion", Category: "wanita", Brand: "nibras",  Price: 265000, Stock: 10, Emoji: "🌸", Badge: "Terlaris", Name: "Gamis Nibras Syar'i Fesyen",     Desc: "Desain modern syar'i khas Nibras. Bahan wolfis halus anti-kusut dan adem."},
-		{ID: 10, Type: "fashion", Category: "wanita", Brand: "nibras",  Price: 95000,  Stock: 45, Emoji: "🧣", Badge: "Baru",     Name: "Hijab Nibras Segi Empat Motif",  Desc: "Motif eksklusif koleksi terbaru Nibras. Bahan voal premium yang jatuh indah."},
-		{ID: 11, Type: "fashion", Category: "pria",   Brand: "nibras",  Price: 235000, Stock: 7,  Emoji: "🥻", Badge: "",         Name: "Koko Nibras Premium Bordir",     Desc: "Bordir detail halus pada bagian dada dan lengan. Material katun premium."},
-		{ID: 12, Type: "fashion", Category: "anak",   Brand: "nibras",  Price: 155000, Stock: 22, Emoji: "✨", Badge: "Baru",     Name: "Gamis Nibras Anak Perempuan",    Desc: "Gamis anak lucu motif bintang khas Nibras. Bahan katun adem tidak panas."},
-		{ID: 13, Type: "fashion", Category: "wanita", Brand: "nibras",  Price: 310000, Stock: 4,  Emoji: "🩱", Badge: "Promo",    Name: "Abaya Nibras Modern Polos",      Desc: "Diskon 30%! Abaya modern premium bahan crepe yang jatuh elegan."},
-		{ID: 14, Type: "fashion", Category: "anak",   Brand: "nibras",  Price: 175000, Stock: 16, Emoji: "🎩", Badge: "",         Name: "Set Nibras Anak Koko + Peci",    Desc: "Paket komplit koko anak + peci matching eksklusif Nibras."},
-		{ID: 15, Type: "fashion", Category: "wanita", Brand: "nibras",  Price: 145000, Stock: 9,  Emoji: "👘", Badge: "",         Name: "Rok Nibras Lipit Motif Batik",   Desc: "Rok lipit batik modern khas Nibras. Motif batik kontemporer yang elegan."},
-		{ID: 16, Type: "fashion", Category: "pria",   Brand: "nibras",  Price: 145000, Stock: 30, Emoji: "🧦", Badge: "Terlaris", Name: "Sarung Nibras Tenun Premium",    Desc: "Sarung tenun berkualitas tinggi. Motif klasik pilihan warna tidak mudah pudar."},
-		// ── FASHION · LAINNYA ────────────────────────────────────────────
-		{ID: 17, Type: "fashion", Category: "wanita", Brand: "lainnya", Price: 185000, Stock: 25, Emoji: "👗", Badge: "",         Name: "Gamis Syari Bordir Polos",       Desc: "Gamis syar'i berkualitas dengan bordir minimalis elegan. Bahan premium adem."},
-		{ID: 18, Type: "fashion", Category: "wanita", Brand: "lainnya", Price: 65000,  Stock: 60, Emoji: "🧣", Badge: "",         Name: "Hijab Segi Empat Voal Polos",    Desc: "Anti kusut, mudah dibentuk, 30+ pilihan warna. Bahan voal lembut."},
-		{ID: 19, Type: "fashion", Category: "pria",   Brand: "lainnya", Price: 140000, Stock: 14, Emoji: "👔", Badge: "Promo",    Name: "Kemeja Koko Lengan Panjang",     Desc: "Diskon 15%! Bahan katun lembut berkualitas. Cocok harian maupun semi-formal."},
-		{ID: 20, Type: "fashion", Category: "anak",   Brand: "lainnya", Price: 120000, Stock: 2,  Emoji: "🎀", Badge: "Promo",    Name: "Dress Anak Muslim Lebaran",      Desc: "Diskon 20%! Edisi spesial Lebaran, warna cerah dan motif lucu."},
-		// ── BEAUTY · WARDAH ──────────────────────────────────────────────
-		{ID: 21, Type: "beauty",  Category: "makeup",    Brand: "wardah", Price: 65000,  Stock: 50, Emoji: "💄", Badge: "Terlaris", Name: "Wardah Lip Cream Matte",             Desc: "Lip cream dengan formula matte tahan lama. Tersedia 20+ pilihan warna cantik."},
-		{ID: 22, Type: "beauty",  Category: "skincare",  Brand: "wardah", Price: 89000,  Stock: 35, Emoji: "🧴", Badge: "Baru",     Name: "Wardah Lightening Serum",            Desc: "Serum pencerah wajah dengan Vitamin C dan niacinamide. Kulit cerah dalam 2 minggu."},
-		{ID: 23, Type: "beauty",  Category: "makeup",    Brand: "wardah", Price: 75000,  Stock: 28, Emoji: "✨", Badge: "",         Name: "Wardah BB Cream SPF 30",             Desc: "BB cream dengan perlindungan SPF 30. Menutupi noda sekaligus melindungi dari UV."},
-		{ID: 24, Type: "beauty",  Category: "skincare",  Brand: "wardah", Price: 45000,  Stock: 42, Emoji: "🌸", Badge: "Promo",    Name: "Wardah Face Wash Acne",              Desc: "Diskon 20%! Sabun cuci muka khusus kulit berjerawat dengan Tea Tree Oil."},
-		{ID: 25, Type: "beauty",  Category: "makeup",    Brand: "wardah", Price: 95000,  Stock: 20, Emoji: "💋", Badge: "Baru",     Name: "Wardah Exclusive Matte Lip",         Desc: "Lipstik matte premium dengan formula lembut, tahan hingga 8 jam."},
-		{ID: 26, Type: "beauty",  Category: "skincare",  Brand: "wardah", Price: 79000,  Stock: 38, Emoji: "💧", Badge: "Terlaris", Name: "Wardah Perfect Bright Moisturizer",  Desc: "Pelembab wajah SPF 28 dengan White Tea Extract. Kulit lembab dan cerah."},
-		{ID: 27, Type: "beauty",  Category: "makeup",    Brand: "wardah", Price: 129000, Stock: 15, Emoji: "👁️", Badge: "",         Name: "Wardah Eyeshadow Palette",           Desc: "Palet eyeshadow 9 warna, pigmented dan mudah diblending."},
-		{ID: 28, Type: "beauty",  Category: "perawatan", Brand: "wardah", Price: 55000,  Stock: 25, Emoji: "💆", Badge: "Promo",    Name: "Wardah Hair Vitamin Serum",          Desc: "Diskon 15%! Serum vitamin rambut, rambut lebih lembut dan berkilau."},
-		{ID: 29, Type: "beauty",  Category: "skincare",  Brand: "wardah", Price: 85000,  Stock: 45, Emoji: "☀️", Badge: "Terlaris", Name: "Wardah Sunscreen SPF 50",            Desc: "Sunscreen SPF 50+ PA++++. Formula ringan, tidak lengket."},
-		{ID: 30, Type: "beauty",  Category: "perawatan", Brand: "wardah", Price: 49000,  Stock: 55, Emoji: "🌟", Badge: "",         Name: "Wardah Body Lotion White Secret",    Desc: "Body lotion pencerah dan pelembab kulit tubuh. Wangi tahan lama."},
-		{ID: 31, Type: "beauty",  Category: "makeup",    Brand: "wardah", Price: 69000,  Stock: 18, Emoji: "🌺", Badge: "Baru",     Name: "Wardah Blush On Natural",            Desc: "Blush on warna natural memberikan efek pipi merona segar."},
-		{ID: 32, Type: "beauty",  Category: "perawatan", Brand: "wardah", Price: 59000,  Stock: 40, Emoji: "💦", Badge: "Promo",    Name: "Wardah Micellar Water",              Desc: "Diskon 10%! Micellar water pembersih makeup efektif tanpa dibilas."},
+func variantErr(err error) error {
+	if strings.Contains(err.Error(), "UNIQUE") {
+		return domain.NewError(domain.ErrInvalidInput, "ada varian warna/ukuran yang sama dua kali")
 	}
+	return fmt.Errorf("save variant: %w", err)
+}
+
+func (r *sqlProductRepo) SetActive(id int, active bool) error {
+	res, err := r.db.Exec(`UPDATE products SET active = ?, updated_at = ? WHERE id = ?`,
+		active, time.Now().Unix(), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return domain.NewError(domain.ErrNotFound, "produk %d tidak ditemukan", id)
+	}
+	return nil
+}
+
+func (r *sqlProductRepo) SetImage(id int, image, thumb string) error {
+	_, err := r.db.Exec(`UPDATE products SET image = ?, thumb = ?, updated_at = ? WHERE id = ?`,
+		image, thumb, time.Now().Unix(), id)
+	return err
 }
