@@ -83,7 +83,8 @@ Semua dari HP, lewat panel admin:
 ## 👩‍💻 Untuk developer
 
 Cara menjalankan, struktur kode, dan aturan kontribusi ada di
-**[docs/DEVELOPER.md](docs/DEVELOPER.md)**.
+**[docs/DEVELOPER.md](docs/DEVELOPER.md)**, dan rencana pekerjaannya di
+**[docs/ROADMAP.md](docs/ROADMAP.md)**.
 Panduan menaruh toko online ada di **[deploy/DEPLOY.md](deploy/DEPLOY.md)**.
 
 ---

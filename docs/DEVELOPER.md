@@ -2,6 +2,7 @@
 
 Dokumen ini untuk orang yang menjalankan, mengubah, atau men-deploy kode Yanti Store.
 Gambaran umum untuk pengunjung ada di [README.md](../README.md).
+Daftar pekerjaan berikutnya ada di [ROADMAP.md](ROADMAP.md).
 
 - [Menjalankan di komputer](#menjalankan-di-komputer)
 - [Konfigurasi](#konfigurasi)
