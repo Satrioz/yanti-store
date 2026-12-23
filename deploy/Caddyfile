@@ -1,0 +1,11 @@
+# Caddy reverse proxy with automatic HTTPS (Let's Encrypt).
+# Replace the domain, point its DNS A record to the server, then:
+#   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+
+yantistore.com, www.yantistore.com {
+	encode gzip zstd
+	request_body {
+		max_size 12MB
+	}
+	reverse_proxy 127.0.0.1:8080
+}
