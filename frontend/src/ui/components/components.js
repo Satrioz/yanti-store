@@ -55,6 +55,13 @@ const Components = (() => {
     return [item.color, item.size].filter(Boolean).join(sep);
   }
 
+  /** Foto produk (thumbnail) bila ada, kalau tidak emoji. */
+  function _media(item, { full = false } = {}) {
+    const src = full ? item.image || item.thumb : item.thumb;
+    if (!src) return esc(item.emoji);
+    return `<img src="${esc(src)}" alt="${esc(item.name)}" loading="lazy" decoding="async" class="media-img" />`;
+  }
+
   // ── Product card ──────────────────────────────────────────────────────────
 
   function productCard(product) {
@@ -71,7 +78,7 @@ const Components = (() => {
           ${_wishBtn(product.id, isWish)}
         </div>
         <div class="product-card__img ${product.type === "beauty" ? "product-card__img--beauty" : ""}">
-          ${esc(product.emoji)}
+          ${_media(product)}
         </div>
         <div class="product-card__body">
           ${_brandTag(product)}
@@ -88,35 +95,38 @@ const Components = (() => {
 
   // ── Product modal ─────────────────────────────────────────────────────────
 
-  function productModalBody(product, sizes, colors) {
+  /**
+   * Isi modal produk. Pilihan warna & ukuran diambil dari varian produk;
+   * ProductModalView mengatur mana yang aktif/nonaktif sesuai stok.
+   */
+  function productModalBody(product) {
     const isWish = WishlistService.has(product.id);
-    const outOfStock = product.stock === 0;
-    const remaining = CartService.remainingFor(product.id);
-    const cartFull = !outOfStock && remaining === 0;
-    const disabled = outOfStock || cartFull;
+    const colors = [...new Set(product.variants.map((v) => v.color))].filter(Boolean);
+    const sizes = [...new Set(product.variants.map((v) => v.size))].filter(Boolean);
 
     const optionBtns = (values, group) =>
       values
         .map(
-          (v, i) => `
-      <button class="option-btn ${i === 0 ? "active" : ""}"
-        onclick="ProductModalView.selectOption(this,'${group}')"
-        data-value="${esc(v)}">${esc(v)}</button>`,
+          (v) => `
+      <button type="button" class="option-btn" data-group="${group}" data-value="${esc(v)}"
+        onclick="ProductModalView.selectOption(this)">${esc(v)}</button>`,
         )
         .join("");
 
-    const cartLabel = outOfStock
-      ? "❌ Stok Habis"
-      : cartFull
-        ? "✅ Semua stok sudah di keranjang"
-        : "🛒 Tambah ke Keranjang";
+    const section = (label, values, group) =>
+      values.length
+        ? `<div class="pmodal__section">
+          <p class="pmodal__section-label">${label}</p>
+          <div class="option-group" id="${group}-group">${optionBtns(values, group)}</div>
+        </div>`
+        : "";
 
     return `
       <div class="pmodal__close-btn">
         <span class="pmodal__close-title">${esc(product.name)}</span>
         <button class="pmodal__close" onclick="ProductModalView.close()" aria-label="Tutup">✕</button>
       </div>
-      <div class="pmodal__img ${product.type === "beauty" ? "pmodal__img--beauty" : ""}">${esc(product.emoji)}</div>
+      <div class="pmodal__img ${product.image ? "pmodal__img--photo" : ""} ${product.type === "beauty" ? "pmodal__img--beauty" : ""}">${_media(product, { full: true })}</div>
       <div class="pmodal__body">
         <div class="pmodal__meta">
           ${product.badge ? `<span class="product-card__badge" style="position:static;display:inline-block;margin-right:6px">${esc(product.badge)}</span>` : ""}
@@ -124,24 +134,20 @@ const Components = (() => {
         </div>
         <h2 class="pmodal__name">${esc(product.name)}</h2>
         <p class="pmodal__price">${formatRp(product.price)}</p>
-        ${_stockBadge(product.stock)}
+        <div id="pmodal-stock">${stockBadge(product.stock)}</div>
         <p class="pmodal__desc">${esc(product.desc)}</p>
-        <div class="pmodal__section">
-          <p class="pmodal__section-label">Pilih Warna</p>
-          <div class="option-group" id="color-group">${optionBtns(colors, "color")}</div>
-        </div>
-        <div class="pmodal__section">
-          <p class="pmodal__section-label">Pilih Ukuran</p>
-          <div class="option-group" id="size-group">${optionBtns(sizes, "size")}</div>
-        </div>
+        ${section("Pilih Warna", colors, "color")}
+        ${section("Pilih Ukuran", sizes, "size")}
         <div class="pmodal__actions">
-          <button class="btn-primary pmodal__btn-cart"
-            ${disabled ? 'disabled style="opacity:0.5;cursor:not-allowed"' : ""}
+          <button class="btn-primary pmodal__btn-cart" id="pmodal-cart-btn"
             onclick="ProductModalView.addToCart(${product.id})">
-            ${cartLabel}
+            🛒 Tambah ke Keranjang
           </button>
           ${_wishBtnLabel(product.id, isWish)}
         </div>
+        <button type="button" class="pmodal__share" onclick="ProductModalView.share(${product.id})">
+          📤 Bagikan ke WhatsApp
+        </button>
       </div>`;
   }
 
@@ -188,7 +194,7 @@ const Components = (() => {
           <input type="checkbox" class="cart-checkbox"
             ${isSelected ? "checked" : ""} onchange="CartView.toggleSelect(${keyOf},this.checked)" />
         </label>
-        <div class="cart-item__img">${esc(item.emoji)}</div>
+        <div class="cart-item__img">${_media(item)}</div>
         <div class="cart-item__info">
           <p class="cart-item__name">${esc(item.name)}</p>
           ${variant ? `<p class="cart-item__variant">${esc(variant)}</p>` : ""}
@@ -221,14 +227,25 @@ const Components = (() => {
       .join("");
   }
 
-  function orderSummary(items, total) {
+  /** Ringkasan pesanan di form: item, ongkir sesuai pilihan pengiriman, total. */
+  function orderSummary(items, { subtotal, shippingFee, deliveryMethod }) {
+    const shipping =
+      deliveryMethod === "luar"
+        ? "via WA"
+        : shippingFee
+          ? formatRp(shippingFee)
+          : "Gratis";
     return (
       _orderLines(items, "order-summary-item") +
-      `<div class="order-summary__total"><span>Total</span><span>${formatRp(total)}</span></div>`
+      `<div class="order-summary-item order-summary__sub"><span>Subtotal</span><span>${formatRp(subtotal)}</span></div>
+       <div class="order-summary-item order-summary__sub"><span>Ongkir</span><span>${shipping}</span></div>
+       <div class="order-summary__total"><span>Total</span><span>${formatRp(subtotal + (shippingFee || 0))}</span></div>`
     );
   }
 
   function orderSuccess(order, waUrl, waOpened) {
+    const bankInfo =
+      order.paymentMethod === "transfer" ? StoreService.get().bank_info : "";
     const waNote = waOpened
       ? `📲 WhatsApp toko sudah dibuka di tab baru. Tekan <strong>Kirim</strong> di sana
          agar pesananmu sampai ke penjual.`
@@ -242,10 +259,15 @@ const Components = (() => {
           Pesananmu akan segera kami proses.</p>
         <div class="order-success__summary">
           ${_orderLines(order.items, "order-success__item")}
+          ${order.shippingFee ? `<div class="order-success__item"><span>Ongkir${order.zoneName ? ` (${esc(order.zoneName)})` : ""}</span><span>${formatRp(order.shippingFee)}</span></div>` : ""}
           <div class="order-success__total">
             <span>Total</span><span>${formatRp(order.total)}</span>
           </div>
         </div>
+        <p class="order-success__meta">
+          🚚 ${esc(DELIVERY_LABELS[order.deliveryMethod] || "")} · 💳 ${esc(PAYMENT_LABELS[order.paymentMethod] || "")}
+        </p>
+        ${bankInfo ? `<div class="order-success__bank"><strong>Info pembayaran:</strong><br/>${esc(bankInfo)}</div>` : ""}
         <p class="order-success__note">${waNote}</p>
         <a class="btn-primary btn-primary--green" style="margin-top:16px;width:100%;display:block;text-align:center"
           href="${esc(waUrl)}" target="_blank" rel="noopener">
@@ -269,7 +291,7 @@ const Components = (() => {
   function wishlistItem(product) {
     return `
       <div class="wishlist-item">
-        <div class="wishlist-item__img">${esc(product.emoji)}</div>
+        <div class="wishlist-item__img">${_media(product)}</div>
         <div class="wishlist-item__info">
           <p class="wishlist-item__name">${esc(product.name)}</p>
           <p class="wishlist-item__price">${formatRp(product.price)}</p>
@@ -316,7 +338,7 @@ const Components = (() => {
 
   // ── Private helpers ───────────────────────────────────────────────────────
 
-  function _stockBadge(stock) {
+  function stockBadge(stock) {
     if (stock === 0)
       return `<div class="stock-badge stock-badge--empty">❌ Stok Habis</div>`;
     if (stock <= 5)
@@ -466,7 +488,7 @@ const Components = (() => {
     return `
       <div class="product-list-item fade-in-up" onclick="ProductModalView.open(${product.id})">
         <div class="product-list-item__img ${product.type === "beauty" ? "product-card__img--beauty" : ""}">
-          ${esc(product.emoji)}
+          ${_media(product)}
         </div>
         <div class="product-list-item__body">
           <div class="product-list-item__meta">
@@ -509,6 +531,7 @@ const Components = (() => {
     wishlistItem,
     skeletonGrid,
     loadError,
+    stockBadge,
     wishIcon,
     wishPillInner,
     priceRangeSlider,

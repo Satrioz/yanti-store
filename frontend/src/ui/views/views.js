@@ -217,50 +217,130 @@ const ProductGridView = (() => {
 
 const ProductModalView = (() => {
   const ID = "product-modal";
+  let _product = null;
+  let _color = "";
+  let _size = "";
 
   function open(productId) {
     const p = ProductService.getById(productId);
     if (!p) return;
-    const sizes = ProductService.getSizesForProduct(p);
-    const colors = ProductService.getColorsForProduct(p);
-    UIUtils.setHtml(
-      "product-modal-content",
-      Components.productModalBody(p, sizes, colors),
-    );
+    _product = p;
+    // Mulai dari varian pertama yang masih ada stoknya (atau varian pertama).
+    const first = p.variants.find((v) => v.stock > 0) ?? p.variants[0] ?? {};
+    _color = first.color ?? "";
+    _size = first.size ?? "";
+    UIUtils.setHtml("product-modal-content", Components.productModalBody(p));
+    _refresh();
     UIUtils.openModal(ID);
   }
 
   function close() {
     UIUtils.closeModal(ID);
+    // Kembalikan URL /produk/{id} ke halaman toko biasa.
+    if (/^\/produk\/\d+/.test(location.pathname)) {
+      history.replaceState({}, "", "/shop.html");
+    }
   }
 
-  function selectOption(el, group) {
-    const gId = group === "color" ? "color-group" : "size-group";
-    document
-      .querySelectorAll(`#${gId} .option-btn`)
-      .forEach((b) => b.classList.remove("active"));
-    el.classList.add("active");
+  function _findVariant(color, size) {
+    return _product?.variants.find((v) => v.color === color && v.size === size) ?? null;
+  }
+
+  function selectedVariant() {
+    return _findVariant(_color, _size);
+  }
+
+  function selectOption(el) {
+    if (el.dataset.group === "color") {
+      _color = el.dataset.value;
+      // Ukuran lama tidak ada/habis untuk warna ini → pilih ukuran lain yang tersedia.
+      const cur = _findVariant(_color, _size);
+      if (!cur || cur.stock === 0) {
+        const alt =
+          _product.variants.find((v) => v.color === _color && v.stock > 0) ??
+          _product.variants.find((v) => v.color === _color);
+        if (alt) _size = alt.size;
+      }
+    } else {
+      _size = el.dataset.value;
+    }
+    _refresh();
+  }
+
+  /** Tandai pilihan aktif, coret yang habis, perbarui stok & tombol. */
+  function _refresh() {
+    const p = _product;
+    if (!p) return;
+    document.querySelectorAll("#product-modal .option-btn").forEach((btn) => {
+      const group = btn.dataset.group;
+      const value = btn.dataset.value;
+      btn.classList.toggle("active", group === "color" ? value === _color : value === _size);
+      // Warna: habis bila semua ukurannya habis. Ukuran: habis untuk warna terpilih.
+      const soldOut =
+        group === "color"
+          ? !p.variants.some((v) => v.color === value && v.stock > 0)
+          : !p.variants.some((v) => v.size === value && v.color === _color && v.stock > 0);
+      btn.classList.toggle("option-btn--soldout", soldOut);
+      btn.title = soldOut ? "Stok habis" : "";
+    });
+
+    const v = selectedVariant();
+    const btn = document.getElementById("pmodal-cart-btn");
+    UIUtils.setHtml("pmodal-stock", Components.stockBadge(v ? v.stock : 0));
+    if (!btn) return;
+    let label = "🛒 Tambah ke Keranjang";
+    let disabled = false;
+    if (!v) {
+      label = "Pilihan tidak tersedia";
+      disabled = true;
+    } else if (v.stock === 0) {
+      label = "❌ Stok Habis";
+      disabled = true;
+    } else if (CartService.remainingFor(v.id) === 0) {
+      label = "✅ Semua stok sudah di keranjang";
+      disabled = true;
+    }
+    btn.textContent = label;
+    btn.disabled = disabled;
+    btn.classList.toggle("is-disabled", disabled);
   }
 
   function addToCart(productId) {
     const p = ProductService.getById(productId);
-    if (!p) return;
-    const color =
-      document.querySelector("#color-group .option-btn.active")?.dataset
-        .value ?? "";
-    const size =
-      document.querySelector("#size-group  .option-btn.active")?.dataset
-        .value ?? "";
-    const result = CartService.addItem(p, color, size);
+    const v = selectedVariant();
+    if (!p || !v) return;
+    const result = CartService.addItem(p, v);
     if (!result.ok) {
       UIUtils.showToast(result.message);
       return;
     }
-    UIUtils.showToast(`${p.emoji} ${p.name} ditambahkan!`);
+    const label = variantLabel(v);
+    UIUtils.showToast(`${p.emoji} ${p.name}${label ? ` (${label})` : ""} ditambahkan!`);
     close();
   }
 
-  return Object.freeze({ open, close, selectOption, addToCart });
+  /** Bagikan link produk: menu bagikan bawaan HP, atau langsung ke WhatsApp. */
+  async function share(productId) {
+    const p = ProductService.getById(productId);
+    if (!p) return;
+    const url = `${location.origin}/produk/${p.id}`;
+    const text = `${p.name} — ${formatRp(p.price)} di ${StoreService.get().name}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: p.name, text, url });
+        return;
+      } catch (err) {
+        if (err.name === "AbortError") return;
+      }
+    }
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`,
+      "_blank",
+      "noopener",
+    );
+  }
+
+  return Object.freeze({ open, close, selectOption, addToCart, share });
 })();
 
 // ── CartView ──────────────────────────────────────────────────────────────────
@@ -425,8 +505,8 @@ const OrderView = (() => {
 
   function open() {
     CartView.close();
-    const { items, total } = CartService.getSnapshot();
-    UIUtils.setHtml("order-summary", Components.orderSummary(items, total));
+    _renderZones();
+    refresh();
     UIUtils.openModal(ID);
   }
 
@@ -435,6 +515,65 @@ const OrderView = (() => {
   }
   function isOpen() {
     return UIUtils.isModalOpen(ID);
+  }
+
+  function _renderZones() {
+    const zones = StoreService.zones();
+    const select = document.getElementById("order-zone");
+    const antar = document.getElementById("choice-antar");
+    antar?.classList.toggle("hidden", zones.length === 0);
+    if (!select) return;
+    const current = select.value;
+    select.innerHTML =
+      `<option value="">— Pilih daerah —</option>` +
+      zones
+        .map(
+          (z) =>
+            `<option value="${z.id}">${esc(z.name)} · ${z.fee ? formatRp(z.fee) : "Gratis"}</option>`,
+        )
+        .join("");
+    select.value = current;
+  }
+
+  function _radio(name) {
+    return document.querySelector(`input[name="${name}"]:checked`)?.value ?? "";
+  }
+
+  /** Data pengiriman & pembayaran yang sedang dipilih. */
+  function _choices() {
+    const deliveryMethod = _radio("order-delivery") || "ambil";
+    let zoneId = 0;
+    let shippingFee = 0;
+    if (deliveryMethod === "antar") {
+      zoneId = Number(document.getElementById("order-zone")?.value) || 0;
+      shippingFee = StoreService.zones().find((z) => z.id === zoneId)?.fee ?? 0;
+    }
+    return { deliveryMethod, zoneId, shippingFee, paymentMethod: _radio("order-payment") || "cod" };
+  }
+
+  /** Dipanggil saat pilihan pengiriman/pembayaran berubah. */
+  function refresh() {
+    const c = _choices();
+    document.getElementById("order-zone")?.classList.toggle("hidden", c.deliveryMethod !== "antar");
+
+    // COD tidak berlaku untuk luar daerah.
+    const cod = document.querySelector('input[name="order-payment"][value="cod"]');
+    if (cod) {
+      cod.disabled = c.deliveryMethod === "luar";
+      document.getElementById("choice-cod")?.classList.toggle("choice--disabled", cod.disabled);
+      if (cod.disabled && cod.checked) {
+        document.querySelector('input[name="order-payment"][value="transfer"]').checked = true;
+      }
+    }
+
+    const pickup = c.deliveryMethod === "ambil";
+    UIUtils.setText("order-address-label", pickup ? "Alamat (opsional)" : "Alamat Pengiriman");
+
+    const { items, total } = CartService.getSnapshot();
+    UIUtils.setHtml(
+      "order-summary",
+      Components.orderSummary(items, { subtotal: total, ...c }),
+    );
   }
 
   let _submitting = false;
@@ -446,6 +585,7 @@ const OrderView = (() => {
       customerPhone: document.getElementById("order-wa")?.value.trim() ?? "",
       address: document.getElementById("order-address")?.value.trim() ?? "",
       note: document.getElementById("order-note")?.value.trim() ?? "",
+      ..._choices(),
     };
     const { valid, message } = OrderService.validate(formData);
     if (!valid) {
@@ -498,7 +638,7 @@ const OrderView = (() => {
     }
   }
 
-  return Object.freeze({ open, close, isOpen, submit });
+  return Object.freeze({ open, close, isOpen, refresh, submit });
 })();
 
 // ── SuccessView ───────────────────────────────────────────────────────────────

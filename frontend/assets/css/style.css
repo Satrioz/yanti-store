@@ -2463,3 +2463,133 @@ button {
     display: none;
   }
 }
+
+/* ── PRODUCT PHOTOS (v0.2) ── */
+.product-card__img,
+.pmodal__img,
+.cart-item__img,
+.wishlist-item__img,
+.product-list-item__img {
+  overflow: hidden;
+}
+.media-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pmodal__img--photo {
+  height: auto;
+  aspect-ratio: 1;
+  max-height: 60vh;
+}
+
+/* Variant that is sold out: still clickable to see it, but crossed out */
+.option-btn--soldout {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.option-btn--soldout.active {
+  opacity: 0.75;
+}
+.pmodal__btn-cart.is-disabled,
+.pmodal__btn-cart:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.pmodal__share {
+  margin-top: 12px;
+  width: 100%;
+  padding: 10px;
+  border: 1.5px dashed #d9c6e6;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--mid);
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+.pmodal__share:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ── ORDER FORM: delivery & payment choices ── */
+.choice-group {
+  border: 0;
+  padding: 0;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  border: 1.5px solid #e5d5f0;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-size: 0.88rem;
+  background: var(--white);
+}
+.choice:has(input:checked) {
+  border-color: var(--accent);
+  background: #fbf3f8;
+}
+.choice input {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.choice small {
+  display: block;
+  color: var(--mid);
+  font-size: 0.76rem;
+}
+.choice--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+#order-zone {
+  margin: 0 0 6px;
+}
+.order-summary__sub {
+  color: var(--mid);
+}
+.order-summary__sub span:last-child {
+  color: var(--mid);
+  font-weight: 500;
+}
+.order-success__meta {
+  font-size: 0.82rem;
+  color: var(--mid);
+  margin: 10px 0;
+}
+.order-success__bank {
+  white-space: pre-line;
+  text-align: left;
+  font-size: 0.85rem;
+  background: #fff8e8;
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+  margin-bottom: 10px;
+}
+
+/* ── STORE INFO (Tentang Kami) ── */
+.store-info {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  color: var(--mid);
+  font-size: 0.9rem;
+  margin-bottom: 28px;
+}
+.store-info p {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.store-info__link {
+  color: var(--accent);
+  font-weight: 600;
+}

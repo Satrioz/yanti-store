@@ -1,0 +1,15 @@
+{
+  "name": "Yanti Store",
+  "short_name": "Yanti Store",
+  "description": "Fashion muslim & kosmetik halal. Pesan mudah lewat WhatsApp.",
+  "lang": "id",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fdf6f0",
+  "theme_color": "#c084b0",
+  "icons": [
+    { "src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

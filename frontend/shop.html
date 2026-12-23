@@ -11,6 +11,10 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="assets/css/style.css" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#c084b0" />
+    <link rel="icon" href="assets/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
   </head>
   <body>
     <!-- NAVBAR -->
@@ -152,14 +156,16 @@
 
     <!-- FOOTER -->
     <footer class="footer">
-      <p class="footer__brand">🕌 Yanti Store</p>
+      <p class="footer__brand">🕌 <span data-store="name">Yanti Store</span></p>
       <p>
-        Lampung, Indonesia &nbsp;|&nbsp; WA:
-        <a class="footer__link" href="https://wa.me/6281234567890"
-          >0812-XXXX-XXXX</a
-        >
+        <span data-store="address">Lampung, Indonesia</span> &nbsp;|&nbsp; WA:
+        <a class="footer__link" id="footer-wa" href="#" target="_blank" rel="noopener"
+          data-store="wa">-</a>
       </p>
-      <p class="footer__copy">© 2025 Yanti Store. Semua hak dilindungi.</p>
+      <p class="footer__copy">
+        © <span id="footer-year">2026</span> <span data-store="name">Yanti Store</span>.
+        Semua hak dilindungi.
+      </p>
     </footer>
 
     <!-- CART -->
@@ -227,8 +233,41 @@
             autocomplete="tel"
           />
         </div>
-        <div class="form-group">
-          <label class="form-label" for="order-address"
+        <fieldset class="form-group choice-group">
+          <legend class="form-label">Pengiriman</legend>
+          <label class="choice">
+            <input type="radio" name="order-delivery" value="ambil" checked
+              onchange="OrderView.refresh()" />
+            <span>🏪 Ambil di toko <small>Gratis</small></span>
+          </label>
+          <label class="choice" id="choice-antar">
+            <input type="radio" name="order-delivery" value="antar"
+              onchange="OrderView.refresh()" />
+            <span>🛵 Diantar ke rumah <small>sekitar toko</small></span>
+          </label>
+          <select class="form-input hidden" id="order-zone" aria-label="Pilih zona pengiriman"
+            onchange="OrderView.refresh()"></select>
+          <label class="choice">
+            <input type="radio" name="order-delivery" value="luar"
+              onchange="OrderView.refresh()" />
+            <span>📦 Luar daerah <small>ongkir dikonfirmasi via WA</small></span>
+          </label>
+        </fieldset>
+        <fieldset class="form-group choice-group">
+          <legend class="form-label">Pembayaran</legend>
+          <label class="choice" id="choice-cod">
+            <input type="radio" name="order-payment" value="cod" checked
+              onchange="OrderView.refresh()" />
+            <span>💵 Bayar di tempat (COD)</span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="order-payment" value="transfer"
+              onchange="OrderView.refresh()" />
+            <span>🏦 Transfer / QRIS <small>info rekening dikirim setelah pesan</small></span>
+          </label>
+        </fieldset>
+        <div class="form-group" id="order-address-group">
+          <label class="form-label" for="order-address" id="order-address-label"
             >Alamat Pengiriman</label
           >
           <textarea
@@ -365,6 +404,7 @@
     <script src="src/models/models.js"></script>
     <script src="src/repositories/product.repository.js"></script>
     <script src="src/services/product.service.js"></script>
+    <script src="src/services/store.service.js"></script>
     <script src="src/services/cart.service.js"></script>
     <script src="src/services/order.service.js"></script>
     <script src="src/services/wishlist.service.js"></script>

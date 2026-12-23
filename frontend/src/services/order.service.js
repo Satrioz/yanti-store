@@ -1,5 +1,5 @@
 const OrderService = (() => {
-  function validate({ customerName, customerPhone, address }) {
+  function validate({ customerName, customerPhone, address, deliveryMethod, zoneId }) {
     if (!customerName.trim())
       return { valid: false, message: "⚠️ Nama lengkap harus diisi." };
     if (!customerPhone.trim())
@@ -10,7 +10,9 @@ const OrderService = (() => {
         message: "⚠️ Nomor WhatsApp tidak valid (8–15 digit angka).",
       };
     }
-    if (!address.trim())
+    if (deliveryMethod === "antar" && !zoneId)
+      return { valid: false, message: "⚠️ Pilih daerah pengiriman." };
+    if (deliveryMethod !== "ambil" && !address.trim())
       return { valid: false, message: "⚠️ Alamat pengiriman harus diisi." };
     return { valid: true, message: "" };
   }
@@ -38,10 +40,12 @@ const OrderService = (() => {
           customer_phone: order.customerPhone,
           address: order.address,
           note: order.note,
+          delivery_method: order.deliveryMethod,
+          zone_id: order.zoneId,
+          payment_method: order.paymentMethod,
           items: order.items.map((i) => ({
             product_id: i.id,
-            color: i.color,
-            size: i.size,
+            variant_id: i.variantId,
             qty: i.qty,
           })),
         }),
@@ -57,9 +61,7 @@ const OrderService = (() => {
       return { success: false, message };
     }
 
-    const waUrl = `https://wa.me/${AppConfig.STORE_WA}?text=${encodeURIComponent(
-      _buildWAMessage(saved),
-    )}`;
+    const waUrl = StoreService.waLink(buildWAMessage(saved));
     let waOpened = false;
     if (waWin && !waWin.closed) {
       waWin.opener = null;
@@ -69,24 +71,37 @@ const OrderService = (() => {
     return { success: true, order: saved, waUrl, waOpened };
   }
 
-  function _buildWAMessage(order) {
+  function buildWAMessage(order) {
     const lines = order.items
       .map((i) => {
-        const v = [i.color, i.size].filter(Boolean).join(", ");
+        const v = variantLabel(i, ", ");
         return `• ${i.emoji} ${i.name}${v ? ` (${v})` : ""} x${i.qty} = ${formatRp(i.price * i.qty)}`;
       })
       .join("\n");
+    const delivery =
+      DELIVERY_LABELS[order.deliveryMethod] +
+      (order.zoneName ? ` — ${order.zoneName}` : "");
+    const shipping =
+      order.deliveryMethod === "luar"
+        ? "mohon info ongkirnya"
+        : order.shippingFee
+          ? formatRp(order.shippingFee)
+          : "gratis";
     return [
-      `🛍️ *PESANAN BARU #${order.id} - Yanti Store*`,
+      `🛍️ *PESANAN BARU #${order.id} - ${StoreService.get().name}*`,
       "",
       `👤 *Nama:* ${order.customerName}`,
       `📱 *WA:* ${order.customerPhone}`,
-      `📍 *Alamat:* ${order.address}`,
+      `🚚 *Pengiriman:* ${delivery}`,
+      order.address ? `📍 *Alamat:* ${order.address}` : null,
+      `💳 *Pembayaran:* ${PAYMENT_LABELS[order.paymentMethod]}`,
       order.note ? `📝 *Catatan:* ${order.note}` : null,
       "",
       "*Detail Pesanan:*",
       lines,
       "",
+      `Subtotal: ${formatRp(order.subtotal)}`,
+      `Ongkir: ${shipping}`,
       `💰 *Total: ${formatRp(order.total)}*`,
       "",
       "Terima kasih sudah berbelanja! 🙏",
@@ -95,5 +110,5 @@ const OrderService = (() => {
       .join("\n");
   }
 
-  return Object.freeze({ validate, submit });
+  return Object.freeze({ validate, submit, buildWAMessage });
 })();

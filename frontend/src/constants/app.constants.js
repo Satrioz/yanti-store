@@ -62,44 +62,6 @@ const SORT_OPTIONS = Object.freeze([
   { id: "name-desc", label: "Nama: Z → A" },
 ]);
 
-// ── Varian produk ─────────────────────────────────────────────────────────────
-
-const COLOR_OPTIONS = Object.freeze([
-  "Hitam",
-  "Putih",
-  "Navy",
-  "Abu-abu",
-  "Coklat",
-  "Hijau Sage",
-  "Dusty Pink",
-  "Maroon",
-  "Biru Muda",
-  "Cream",
-]);
-
-const BEAUTY_COLOR_OPTIONS = Object.freeze([
-  "Natural",
-  "Nude",
-  "Pink",
-  "Coral",
-  "Red",
-  "Berry",
-  "Peach",
-  "Brown",
-  "Rose Gold",
-  "Mauve",
-]);
-
-const SIZE_OPTIONS = Object.freeze({
-  clothing: ["S", "M", "L", "XL", "XXL", "XXXL"],
-  children: ["2-3 Th", "4-5 Th", "6-7 Th", "8-9 Th", "10-11 Th", "12-13 Th"],
-  headwear: ["Free Size"],
-  sarong: ["120x220", "130x230", "140x240"],
-});
-
-const HEADWEAR_EMOJIS = Object.freeze(["🎩", "🧣"]);
-const SARONG_EMOJIS = Object.freeze(["🧦"]);
-
 // ── Default filter state ──────────────────────────────────────────────────────
 
 /** Harga min & max untuk range slider */

@@ -9,6 +9,9 @@ async function bootStore() {
   CartService.subscribe(CartView.render);
   WishlistService.subscribe(WishlistView.render);
 
+  // Info toko tidak wajib: kalau gagal, pakai salinan terakhir.
+  const storeReady = StoreService.init().then(() => StoreService.renderInto());
+
   let ok = true;
   try {
     await ProductService.init();
@@ -20,8 +23,10 @@ async function bootStore() {
     ok = false;
   }
 
+  await storeReady;
   CartView.render(CartService.getSnapshot());
   WishlistView.render(WishlistService.getSnapshot());
+  _registerServiceWorker();
 
   document.addEventListener("keydown", _handleKeyDown);
   _bindBackdrops();
@@ -109,4 +114,12 @@ function _initBackToTop() {
 
 function smoothScrollTop() {
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+// PWA: toko bisa "dipasang" di layar HP dan tetap terbuka saat sinyal hilang.
+function _registerServiceWorker() {
+  if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+  navigator.serviceWorker.register("/sw.js").catch((err) => {
+    console.warn("Service worker gagal didaftarkan:", err);
+  });
 }
