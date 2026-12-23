@@ -2943,21 +2943,6 @@ button {
   font-size: 0.7rem;
   font-weight: 700;
 }
-.btn-ask-stock {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  padding: 7px 12px;
-  border: 1.5px solid #25d366;
-  border-radius: var(--r-sm);
-  color: #0f7a3d;
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-decoration: none;
-  background: var(--white);
-}
 
 /* Toast boleh dua baris: pesan panjang tidak terpotong di HP */
 .toast {
@@ -2965,4 +2950,7 @@ button {
   width: max-content;
   line-height: 1.4;
   text-align: center;
+}
+.wishlist-item--soldout .wishlist-item__actions {
+  justify-content: flex-end;
 }

@@ -290,11 +290,9 @@ const Components = (() => {
 
   function wishlistItem(product) {
     const soldOut = product.stock === 0;
-    // Stok habis: tetap disimpan, tombolnya jadi "Tanya stok" ke WA toko.
+    // Stok habis: tetap disimpan (tanda "Stok habis"), tanpa tombol beli.
     const action = soldOut
-      ? `<a class="btn-ask-stock" target="_blank" rel="noopener"
-          href="${esc(StoreService.waLink(`Halo ${StoreService.get().name}, apakah ${product.name} akan ada stok lagi?`))}"
-          >💬 Tanya stok</a>`
+      ? ""
       : `<button class="btn-add-cart" style="font-size:.78rem;padding:7px 12px"
           onclick="WishlistView.moveToCart(${product.id})">+ Keranjang</button>`;
     return `
