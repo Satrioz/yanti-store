@@ -286,3 +286,22 @@ textarea { resize: vertical; }
 .cat-add__emoji { flex: 0 0 72px; min-width: 0; }
 .cat-add__name { flex: 1 1 160px; min-width: 0; }
 .cat-add__type { flex: 1 1 120px; min-width: 0; }
+
+/* Brand combobox: suggestions open right under the field. */
+.combo { position: relative; }
+.combo__list {
+  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px);
+  margin: 0; padding: 4px; list-style: none;
+  max-height: 232px; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--white); border: 1px solid var(--line); border-radius: var(--r);
+  box-shadow: 0 8px 24px rgba(45, 31, 46, 0.14);
+}
+.combo__list[hidden] { display: none; }
+.combo__list li {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 44px; padding: 0 12px; border-radius: 8px;
+  cursor: pointer; font-size: 0.95rem;
+}
+.combo__list li[hidden] { display: none; }
+.combo__list li:hover, .combo__list li[aria-selected="true"] { background: var(--accent-soft); }
+.combo__dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: none; }

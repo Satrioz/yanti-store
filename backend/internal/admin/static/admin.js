@@ -142,21 +142,111 @@
     syncCategories();
   }
 
+  // Brand: kotak isian dengan daftar saran tepat di bawahnya (bukan <datalist>,
+  // yang posisinya diatur browser). Nama yang belum ada boleh diketik.
   var brand = document.getElementById("brand-input");
   var hint = document.getElementById("brand-hint");
   var list = document.getElementById("brand-list");
   if (brand && hint && list) {
     var original = hint.textContent;
-    var known = Array.prototype.map.call(list.options, function (o) {
-      return o.value.trim().toLowerCase();
-    });
+    var items = Array.prototype.slice.call(list.querySelectorAll("li[data-name]"));
+    var norm = function (v) { return v.replace(/\s+/g, " ").trim().toLowerCase(); };
+    var active = -1;
+    items.forEach(function (li, i) { li.id = "brand-opt-" + i; });
+
+    var visible = function () {
+      return Array.prototype.filter.call(list.children, function (li) { return !li.hidden; });
+    };
+    var setActive = function (i) {
+      var shown = visible();
+      active = i >= 0 && shown.length ? i % shown.length : -1;
+      items.forEach(function (li) { li.setAttribute("aria-selected", "false"); });
+      if (active >= 0) {
+        shown[active].setAttribute("aria-selected", "true");
+        brand.setAttribute("aria-activedescendant", shown[active].id);
+        shown[active].scrollIntoView({ block: "nearest" });
+      } else {
+        brand.removeAttribute("aria-activedescendant");
+      }
+    };
+    var open = function () {
+      var q = norm(brand.value);
+      // Nama yang sudah persis cocok: tampilkan semua, supaya mudah ganti.
+      var exact = items.some(function (li) { return norm(li.dataset.name) === q; });
+      var filter = q && !exact;
+      // Yang diawali ketikan tampil lebih dulu ("ra" → Rabbani, lalu Nibras).
+      var rank = function (li) { return filter && norm(li.dataset.name).indexOf(q) !== 0 ? 1 : 0; };
+      items.forEach(function (li) {
+        li.hidden = filter && norm(li.dataset.name).indexOf(q) === -1;
+      });
+      items.slice().sort(function (a, b) {
+        return rank(a) - rank(b) || items.indexOf(a) - items.indexOf(b);
+      }).forEach(function (li) { list.appendChild(li); });
+      var any = visible().length > 0;
+      list.hidden = !any;
+      brand.setAttribute("aria-expanded", String(any));
+      setActive(-1);
+      if (any) keepInView();
+    };
+    // Di HP keyboard dan menu bawah bisa menutupi daftar: geser halaman
+    // secukupnya supaya daftar terlihat utuh.
+    var keepInView = function () {
+      setTimeout(function () {
+        if (list.hidden) return;
+        var vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+        var nav = document.querySelector(".nav");
+        var navH = nav && getComputedStyle(nav).position === "fixed" ? nav.offsetHeight : 0;
+        var bottom = list.getBoundingClientRect().bottom + 8;
+        var room = vh - navH;
+        if (bottom > room) {
+          var top = brand.getBoundingClientRect().top - 12;
+          window.scrollBy({ top: Math.min(bottom - room, top), behavior: "smooth" });
+        }
+      }, 300); // tunggu keyboard HP selesai muncul
+    };
+    var close = function () {
+      list.hidden = true;
+      brand.setAttribute("aria-expanded", "false");
+      brand.removeAttribute("aria-activedescendant");
+      active = -1;
+    };
     var syncHint = function () {
       var v = brand.value.replace(/\s+/g, " ").trim();
-      var isNew = v !== "" && known.indexOf(v.toLowerCase()) === -1;
+      var isNew = v !== "" && !items.some(function (li) { return norm(li.dataset.name) === v.toLowerCase(); });
       hint.textContent = isNew ? hint.getAttribute("data-new").replace("%s", v) : original;
       hint.classList.toggle("is-new", isNew);
     };
-    brand.addEventListener("input", syncHint);
+    var choose = function (li) {
+      brand.value = li.dataset.name;
+      syncHint();
+      close();
+    };
+
+    brand.addEventListener("input", function () { syncHint(); open(); });
+    brand.addEventListener("focus", open);
+    brand.addEventListener("click", function () { if (list.hidden) open(); });
+    brand.addEventListener("blur", close);
+    brand.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (list.hidden) open();
+        var n = visible().length;
+        if (e.key === "ArrowDown") setActive(active + 1);
+        else setActive(active <= 0 ? n - 1 : active - 1);
+      } else if (e.key === "Enter" && !list.hidden && active >= 0) {
+        e.preventDefault(); // pilih brand, jangan kirim form
+        choose(visible()[active]);
+      } else if (e.key === "Escape" && !list.hidden) {
+        e.preventDefault();
+        close();
+      }
+    });
+    // mousedown, bukan click: supaya kotak isian tidak kehilangan fokus dulu.
+    list.addEventListener("mousedown", function (e) {
+      var li = e.target.closest("li[data-name]");
+      e.preventDefault();
+      if (li) choose(li);
+    });
     syncHint();
   }
 })();
