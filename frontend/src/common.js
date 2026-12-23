@@ -26,7 +26,9 @@ async function bootStore() {
   await storeReady;
   CartView.render(CartService.getSnapshot());
   WishlistView.render(WishlistService.getSnapshot());
+  if (ok) _importSharedWishlist();
   _registerServiceWorker();
+  _requestPersistentStorage();
 
   document.addEventListener("keydown", _handleKeyDown);
   _bindBackdrops();
@@ -122,4 +124,43 @@ function _registerServiceWorker() {
   navigator.serviceWorker.register("/sw.js").catch((err) => {
     console.warn("Service worker gagal didaftarkan:", err);
   });
+}
+
+/**
+ * Link wishlist yang dibagikan (shop.html?wishlist=3,7,12): masukkan produknya
+ * ke wishlist HP ini, lalu bersihkan URL supaya tidak diproses ulang.
+ */
+function _importSharedWishlist() {
+  const url = new URL(location.href);
+  const raw = url.searchParams.get("wishlist");
+  if (raw === null) return;
+  url.searchParams.delete("wishlist");
+  history.replaceState({}, "", url);
+
+  const ids = [...new Set(raw.split(",").map(Number).filter(Number.isInteger))].slice(0, 100);
+  const { added, valid } = WishlistService.addMany(ids);
+  if (valid === 0) {
+    UIUtils.showToast("Produk di link ini sudah tidak dijual.");
+    return;
+  }
+  UIUtils.showToast(
+    added > 0
+      ? `❤️ ${added} produk ditambahkan ke wishlist`
+      : "❤️ Produk di link ini sudah ada di wishlist",
+  );
+  WishlistView.open();
+}
+
+/**
+ * Minta browser tidak menghapus keranjang & wishlist saat memori HP penuh.
+ * Chrome memutuskan sendiri tanpa bertanya; Firefox akan memunculkan
+ * pertanyaan izin, jadi dilewati supaya pengunjung tidak direpotkan.
+ */
+function _requestPersistentStorage() {
+  const storage = navigator.storage;
+  if (!storage?.persist || /Firefox\//.test(navigator.userAgent)) return;
+  storage
+    .persisted()
+    .then((done) => done || storage.persist())
+    .catch(() => {});
 }

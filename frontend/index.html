@@ -363,11 +363,23 @@
     <aside class="cart-sidebar" id="wishlist-sidebar">
       <div class="cart-sidebar__header">
         <h3 class="cart-sidebar__title">❤️ Wishlist</h3>
-        <button class="cart-sidebar__close" onclick="WishlistView.close()">
+        <button class="cart-sidebar__close" onclick="WishlistView.close()" aria-label="Tutup wishlist">
           ✕
         </button>
       </div>
       <div class="cart-sidebar__body" id="wishlist-items-list"></div>
+      <div class="cart-sidebar__footer hidden" id="wishlist-footer">
+        <p class="wishlist-footer__hint">
+          Kirim ke chat Anda sendiri supaya daftar ini tidak hilang saat ganti HP,
+          atau bagikan ke keluarga.
+        </p>
+        <button
+          class="btn-primary btn-primary--green btn-primary--full"
+          onclick="WishlistView.share()"
+        >
+          📲 Simpan ke WhatsApp
+        </button>
+      </div>
     </aside>
 
     <!-- TOAST -->

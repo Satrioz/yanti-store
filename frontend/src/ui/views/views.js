@@ -716,8 +716,23 @@ const WishlistView = (() => {
         ? Components.wishlistEmpty()
         : products.map(Components.wishlistItem).join(""),
     );
+    document
+      .getElementById("wishlist-footer")
+      ?.classList.toggle("hidden", products.length === 0);
 
     _syncWishBtns();
+  }
+
+  /** Kirim daftar wishlist + link pemulihannya lewat WhatsApp (pilih chat sendiri). */
+  function share() {
+    const products = WishlistService.getProducts();
+    if (products.length === 0) return;
+    const store = StoreService.get()?.name || "Yanti Store";
+    const lines = products.map((p) => `• ${p.name} — ${formatRp(p.price)}`);
+    const text =
+      `❤️ Wishlist ${store}\n${lines.join("\n")}\n\n` +
+      `Buka lagi daftar ini: ${WishlistService.shareUrl()}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   }
 
   function _setBadge(id, count) {
@@ -791,6 +806,7 @@ const WishlistView = (() => {
   }
 
   return Object.freeze({
+    share,
     render,
     open,
     close,

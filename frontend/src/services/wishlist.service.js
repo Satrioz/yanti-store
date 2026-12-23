@@ -46,6 +46,28 @@ const WishlistService = (() => {
     _notify();
   }
 
+  /**
+   * Tambahkan banyak produk sekaligus (dari link wishlist yang dibagikan).
+   * Produk yang tidak ada / sudah tidak dijual dilewati.
+   * @returns {{added: number, valid: number}}
+   */
+  function addMany(ids) {
+    const valid = ids.filter((id) => ProductService.getById(id));
+    const fresh = valid.filter((id) => !has(id));
+    if (fresh.length) {
+      _ids.push(...fresh);
+      _save();
+      _notify();
+    }
+    return { added: fresh.length, valid: valid.length };
+  }
+
+  /** Link yang memulihkan wishlist ini di HP mana pun. */
+  function shareUrl() {
+    const ids = getProducts().map((p) => p.id);
+    return `${location.origin}/shop.html?wishlist=${ids.join(",")}`;
+  }
+
   function has(id) {
     return _ids.includes(id);
   }
@@ -69,6 +91,8 @@ const WishlistService = (() => {
     toggle,
     remove,
     has,
+    addMany,
+    shareUrl,
     getCount,
     getProducts,
     getSnapshot,
