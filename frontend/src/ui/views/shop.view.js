@@ -62,7 +62,7 @@ const ShopView = (() => {
     FilterView.render();
 
     // Render view toggle
-    UIUtils.setHtml("view-toggle-wrap", Components.viewToggle("grid"));
+    UIUtils.setHtml("view-toggle-wrap", Components.viewToggle(FilterView.getCurrentFilter().view));
   }
 
   function resetFilter() {
