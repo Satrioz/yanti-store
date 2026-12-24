@@ -1,13 +1,18 @@
 {{define "content"}}
 {{$d := .Data}}
-<p><a href="/admin/products" class="link-muted">← Semua produk</a></p>
+<div class="crumbs">
+  <a class="back" href="/admin/products">{{icon "back"}}<span>Kembali ke Produk</span></a>
+  <nav class="crumbs__trail" aria-label="Posisi halaman">
+    <a href="/admin/products">Produk</a>{{icon "next"}}<span aria-current="page">Brand &amp; Kategori</span>
+  </nav>
+</div>
 <h1 class="page-title">Brand &amp; Kategori</h1>
 
 <section class="card" id="brand">
   <h2 class="card__title">Brand</h2>
   <p class="muted small">
     Brand baru juga bisa langsung diketik di form produk. Di sini untuk merapikan:
-    ganti nama, warna label, atau sembunyikan brand yang sudah tidak dijual.
+    ganti nama, warna label, sembunyikan, atau hapus brand.
     Brand tampil di filter toko sesuai jenis produknya (Fashion/Kosmetik).
   </p>
 
@@ -17,7 +22,9 @@
       <details class="cat-item {{if not .Active}}cat-item--hidden{{end}}">
         <summary>
           <span class="brand-chip" style="--c: {{.Color}}">{{.Name}}</span>
-          <span class="muted small">{{.Products}} produk{{if not .Active}} · disembunyikan{{end}}</span>
+          <span class="cat-item__meta">{{.Products}} produk</span>
+          {{if not .Active}}<span class="pill pill--off">Disembunyikan</span>{{end}}
+          <span class="cat-item__edit">{{icon "edit"}}<span>Ubah</span>{{icon "down"}}</span>
         </summary>
         <form method="post" action="/admin/brands/{{.ID}}" class="form cat-item__form">
           <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
@@ -39,16 +46,35 @@
             Tampil di toko
           </label>
           <div class="row row--end">
-            <button class="btn btn--primary btn--sm">Simpan</button>
+            <button class="btn btn--primary">Simpan perubahan</button>
           </div>
         </form>
-        {{if and (eq .Products 0) (ne .Slug "lainnya")}}
-        <form method="post" action="/admin/brands/{{.ID}}/delete" data-confirm="Hapus brand {{.Name}}?">
+        {{if eq .Slug "lainnya"}}
+        <p class="muted small cat-item__note">Dipakai untuk produk tanpa brand, jadi tidak bisa dihapus.</p>
+        {{else}}
+        <form method="post" action="/admin/brands/{{.ID}}/delete" class="form cat-item__delete" data-confirm-ok="Hapus brand"
+          data-confirm="Hapus brand {{.Name}}?{{if .Products}} {{.Products}} produknya dipindahkan ke brand yang dipilih, tidak ikut terhapus.{{end}}">
           <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
-          <button class="btn btn--danger btn--sm">Hapus brand</button>
+          <h3>Hapus brand</h3>
+          {{if .Products}}
+          <p class="small">Masih dipakai {{.Products}} produk:</p>
+          <ul class="used-by">
+            {{range index $d.ByBrand .Slug}}<li><a href="/admin/products/{{.ID}}">{{.Name}}</a>{{if not .Active}} <span class="muted small">(arsip)</span>{{end}}</li>{{end}}
+          </ul>
+          <div class="row row--end">
+            <label class="field">
+              <span>Pindahkan produknya ke</span>
+              <select name="move_to">
+                {{range $d.Brands}}{{if ne .ID $b.ID}}<option value="{{.Slug}}" {{if eq .Slug "lainnya"}}selected{{end}}>{{.Name}}{{if eq .Slug "lainnya"}} (tanpa brand){{end}}</option>{{end}}{{end}}
+              </select>
+            </label>
+            <button class="btn btn--danger">{{icon "trash"}}Pindahkan &amp; hapus</button>
+          </div>
+          {{else}}
+          <p class="small">Tidak ada produk yang memakai brand ini.</p>
+          <button class="btn btn--danger">{{icon "trash"}}Hapus brand</button>
+          {{end}}
         </form>
-        {{else if ne .Slug "lainnya"}}
-        <p class="muted small">Masih dipakai {{.Products}} produk, jadi tidak bisa dihapus. Hilangkan centang “Tampil di toko” untuk menyembunyikannya.</p>
         {{end}}
       </details>
     </li>
@@ -61,7 +87,7 @@
       <span>Brand baru</span>
       <input name="name" required maxlength="40" placeholder="mis. Zoya" />
     </label>
-    <button class="btn btn--primary">＋ Tambah</button>
+    <button class="btn btn--primary">{{icon "plus"}}Tambah</button>
   </form>
 </section>
 
@@ -80,7 +106,9 @@
       <details class="cat-item {{if not .Active}}cat-item--hidden{{end}}">
         <summary>
           <span class="cat-name">{{.Emoji}} {{.Name}}</span>
-          <span class="muted small">{{.Products}} produk{{if not .Active}} · disembunyikan{{end}}</span>
+          <span class="cat-item__meta">{{.Products}} produk</span>
+          {{if not .Active}}<span class="pill pill--off">Disembunyikan</span>{{end}}
+          <span class="cat-item__edit">{{icon "edit"}}<span>Ubah</span>{{icon "down"}}</span>
         </summary>
         <form method="post" action="/admin/categories/{{.ID}}" class="form cat-item__form">
           <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
@@ -99,17 +127,23 @@
             Tampil di toko
           </label>
           <div class="row row--end">
-            <button class="btn btn--primary btn--sm">Simpan</button>
+            <button class="btn btn--primary">Simpan perubahan</button>
           </div>
         </form>
-        {{if eq .Products 0}}
-        <form method="post" action="/admin/categories/{{.ID}}/delete" data-confirm="Hapus kategori {{.Name}}?">
-          <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
-          <button class="btn btn--danger btn--sm">Hapus kategori</button>
-        </form>
-        {{else}}
-        <p class="muted small">Masih dipakai {{.Products}} produk, jadi tidak bisa dihapus.</p>
-        {{end}}
+        <div class="cat-item__delete">
+          <h3>Hapus kategori</h3>
+          {{if .Products}}
+          <p class="small">Masih dipakai {{.Products}} produk, jadi belum bisa dihapus. Buka produknya dan ganti kategorinya dulu:</p>
+          <ul class="used-by">
+            {{range index $d.ByCategory .Slug}}<li><a href="/admin/products/{{.ID}}">{{.Name}}</a>{{if not .Active}} <span class="muted small">(arsip)</span>{{end}}</li>{{end}}
+          </ul>
+          {{else}}
+          <form method="post" action="/admin/categories/{{.ID}}/delete" class="form" data-confirm="Hapus kategori {{.Name}}?" data-confirm-ok="Hapus kategori">
+            <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+            <button class="btn btn--danger">{{icon "trash"}}Hapus kategori</button>
+          </form>
+          {{end}}
+        </div>
       </details>
     </li>
     {{end}}
@@ -131,7 +165,7 @@
         <span>Jenis</span>
         <select name="type">{{range $d.Types}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
       </label>
-      <button class="btn btn--primary">＋ Tambah</button>
+      <button class="btn btn--primary">{{icon "plus"}}Tambah</button>
     </div>
   </form>
 </section>

@@ -4,8 +4,10 @@
 
 {{if .Data.Pending}}
 <a class="alert alert--info alert--link" href="/admin/orders?status=menunggu">
-  🔔 Ada <strong>{{.Data.Pending}} pesanan menunggu</strong> konfirmasi. Pesanan yang
-  tidak dikonfirmasi dalam 24 jam dibatalkan otomatis dan stoknya dikembalikan. →
+  {{icon "bell"}}
+  <p>Ada <strong>{{.Data.Pending}} pesanan menunggu</strong> konfirmasi. Pesanan yang
+  tidak dikonfirmasi dalam 24 jam dibatalkan otomatis dan stoknya dikembalikan.</p>
+  {{icon "next"}}
 </a>
 {{end}}
 
@@ -18,12 +20,12 @@
   <a class="card stat" href="/admin/orders?status=menunggu">
     <p class="stat__label">Menunggu konfirmasi</p>
     <p class="stat__value">{{.Data.Pending}}</p>
-    <p class="stat__sub">lihat pesanan →</p>
+    <p class="stat__sub">Lihat pesanan{{icon "next"}}</p>
   </a>
   <a class="card stat" href="/admin/orders?status=dikonfirmasi">
     <p class="stat__label">Perlu dikirim</p>
     <p class="stat__value">{{.Data.Confirmed}}</p>
-    <p class="stat__sub">sudah dikonfirmasi →</p>
+    <p class="stat__sub">Sudah dikonfirmasi{{icon "next"}}</p>
   </a>
 </div>
 
@@ -45,7 +47,7 @@
   <section class="card">
     <h2 class="card__title">Produk terlaris (90 hari)</h2>
     {{if $s.TopProducts}}
-    <table class="table">
+    <div class="table-wrap"><table class="table">
       <thead><tr><th>Produk</th><th class="num">Terjual</th><th class="num">Omzet</th></tr></thead>
       <tbody>
         {{range $s.TopProducts}}
@@ -56,7 +58,7 @@
         </tr>
         {{end}}
       </tbody>
-    </table>
+    </table></div>
     {{else}}
     <p class="empty">Belum ada penjualan.</p>
     {{end}}
@@ -66,20 +68,20 @@
 <section class="card">
   <h2 class="card__title">Stok menipis (≤ 2)</h2>
   {{if $s.LowStock}}
-  <table class="table">
+  <div class="table-wrap"><table class="table">
     <thead><tr><th>Produk</th><th>Varian</th><th class="num">Sisa</th></tr></thead>
     <tbody>
       {{range $s.LowStock}}
       <tr>
         <td><a href="/admin/products/{{.ProductID}}">{{.Name}}</a></td>
         <td>{{if .Variant}}{{.Variant}}{{else}}—{{end}}</td>
-        <td class="num"><span class="pill {{if eq .Stock 0}}pill--red{{else}}pill--amber{{end}}">{{.Stock}}</span></td>
+        <td class="num"><span class="pill {{if eq .Stock 0}}pill--red{{else}}pill--low{{end}}">{{.Stock}}</span></td>
       </tr>
       {{end}}
     </tbody>
-  </table>
+  </table></div>
   {{else}}
-  <p class="empty">Semua stok aman 👍</p>
+  <p class="empty">Semua stok aman</p>
   {{end}}
 </section>
 {{end}}

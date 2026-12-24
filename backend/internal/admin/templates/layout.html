@@ -4,34 +4,35 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#0b1220" />
   <title>{{.Title}} · Admin Yanti Store</title>
   <link rel="stylesheet" href="/admin/static/admin.css" />
   <link rel="icon" href="/assets/icons/icon-192.png" />
 </head>
-<body>
+<body class="{{if .Session}}app{{else}}guest{{end}}">
   {{if .Session}}
-  <header class="topbar">
-    <a class="brand" href="/admin/">🕌 <span>Admin</span></a>
-    <nav class="nav">
-      <a href="/admin/" class="{{if eq .Nav "dashboard"}}active{{end}}"><span class="nav__ico" aria-hidden="true">📊</span><span>Ringkasan</span></a>
-      <a href="/admin/orders" class="{{if eq .Nav "orders"}}active{{end}}"><span class="nav__ico" aria-hidden="true">🧾</span><span>Pesanan</span></a>
-      <a href="/admin/products" class="{{if eq .Nav "products"}}active{{end}}"><span class="nav__ico" aria-hidden="true">👗</span><span>Produk</span></a>
-      <a href="/admin/settings" class="{{if eq .Nav "settings"}}active{{end}}"><span class="nav__ico" aria-hidden="true">⚙️</span><span>Pengaturan</span></a>
+  <header class="side">
+    <a class="side__brand" href="/admin/"><span class="side__mark" aria-hidden="true">YS</span><span>Yanti Store<small>Panel admin</small></span></a>
+    <nav class="nav" aria-label="Menu utama">
+      <a href="/admin/" {{if eq .Nav "dashboard"}}class="active" aria-current="true"{{end}}>{{icon "home"}}<span>Ringkasan</span></a>
+      <a href="/admin/orders" {{if eq .Nav "orders"}}class="active" aria-current="true"{{end}}>{{icon "orders"}}<span>Pesanan</span></a>
+      <a href="/admin/products" {{if eq .Nav "products"}}class="active" aria-current="true"{{end}}>{{icon "products"}}<span>Produk</span></a>
+      <a href="/admin/settings" {{if eq .Nav "settings"}}class="active" aria-current="true"{{end}}>{{icon "settings"}}<span>Pengaturan</span></a>
     </nav>
-    <div class="topbar__right">
-      <a href="/" target="_blank" rel="noopener" class="link-muted">Lihat toko ↗</a>
+    <div class="side__foot">
+      <a href="/" target="_blank" rel="noopener" class="side__link">{{icon "store"}}<span>Lihat toko</span></a>
       <form method="post" action="/admin/logout">
         <input type="hidden" name="csrf" value="{{.Session.CSRFToken}}" />
-        <button class="btn btn--ghost btn--sm">Keluar</button>
+        <button class="side__link">{{icon "logout"}}<span>Keluar</span></button>
       </form>
     </div>
   </header>
   {{end}}
 
   <main class="main">
-    {{range .Warn}}<div class="alert alert--warn">⚠️ {{.}} <a href="/admin/settings">Buka Pengaturan →</a></div>{{end}}
-    {{if .Flash}}<div class="alert alert--ok" role="status">{{.Flash}}</div>{{end}}
-    {{if .Error}}<div class="alert alert--err" role="alert">⚠️ {{.Error}}</div>{{end}}
+    {{range .Warn}}<div class="alert alert--warn">{{icon "alert"}}<p>{{.}} <a href="/admin/settings">Buka Pengaturan</a></p></div>{{end}}
+    {{if .Flash}}<div class="alert alert--ok alert--flash" role="status">{{icon "check"}}<p>{{.Flash}}</p></div>{{end}}
+    {{if .Error}}<div class="alert alert--err alert--flash" role="alert">{{icon "alert"}}<p>{{.Error}}</p></div>{{end}}
     {{template "content" .}}
   </main>
 

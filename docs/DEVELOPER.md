@@ -152,7 +152,8 @@ Tidak ada endpoint publik untuk membaca pesanan; pesanan hanya terlihat di admin
   mencocokkan nama atau slug tanpa peduli huruf besar/kecil, dan membuat brand baru bila
   belum ada (warna diambil dari palet `domain.BrandColors`). Brand tidak punya jenis; ia
   tampil di tab Fashion/Kosmetik sesuai produknya. Kategori terikat satu jenis dan jenisnya
-  tidak bisa diubah. Yang masih dipakai produk tidak bisa dihapus, hanya disembunyikan.
+  tidak bisa diubah. Kategori yang masih dipakai produk
+  tidak bisa dihapus; brand bisa, dengan memindahkan produknya ke brand lain (`move_to`).
   Slug `semua` dan `promo` dicadangkan untuk filter toko.
 - **Tugas latar** (`runJobs` di `main.go`): setiap 10 menit membatalkan pesanan `menunggu`
   yang lebih dari 24 jam; sekali sehari backup ke `data/backups/`.

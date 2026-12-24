@@ -36,7 +36,7 @@
       <textarea name="bank_info" rows="3" maxlength="500" placeholder="BRI 1234 5678 9012 a.n. Yanti&#10;DANA 0812xxxx">{{$s.BankInfo}}</textarea>
       <small class="muted">Ditampilkan ke pelanggan yang memilih bayar transfer.</small>
     </label>
-    <button class="btn btn--primary">💾 Simpan profil</button>
+    <button class="btn btn--primary">Simpan profil</button>
   </form>
 </section>
 
@@ -52,9 +52,9 @@
         <td>{{.Name}}</td>
         <td class="num">{{if .Fee}}{{rupiah .Fee}}{{else}}Gratis{{end}}</td>
         <td class="num">
-          <form method="post" action="/admin/zones/{{.ID}}/delete" data-confirm="Hapus zona {{.Name}}?">
+          <form method="post" action="/admin/zones/{{.ID}}/delete" data-confirm="Hapus zona {{.Name}}?" data-confirm-ok="Hapus zona">
             <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
-            <button class="btn btn--ghost btn--sm">Hapus</button>
+            <button class="btn btn--danger btn--sm">{{icon "trash"}}Hapus</button>
           </form>
         </td>
       </tr>
@@ -74,7 +74,7 @@
       <span>Ongkir (Rp)</span>
       <input name="fee" required inputmode="numeric" value="0" />
     </label>
-    <button class="btn btn--primary">＋ Tambah</button>
+    <button class="btn btn--primary">{{icon "plus"}}Tambah</button>
   </form>
 </section>
 

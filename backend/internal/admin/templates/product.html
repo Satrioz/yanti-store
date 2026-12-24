@@ -1,13 +1,18 @@
 {{define "content"}}
 {{$f := .Data}}{{$p := $f.Product}}
-<p><a href="/admin/products" class="link-muted">← Semua produk</a></p>
+<div class="crumbs">
+  <a class="back" href="/admin/products{{if and (not $f.IsNew) (not $p.Active)}}?arsip=1{{end}}">{{icon "back"}}<span>Kembali ke Produk</span></a>
+  <nav class="crumbs__trail" aria-label="Posisi halaman">
+    <a href="/admin/products{{if and (not $f.IsNew) (not $p.Active)}}?arsip=1{{end}}">Produk</a>{{icon "next"}}<span aria-current="page">{{if $f.IsNew}}Tambah produk{{else}}Edit produk{{end}}</span>
+  </nav>
+</div>
 <div class="page-head">
   <h1 class="page-title">{{if $f.IsNew}}Tambah Produk{{else}}{{$p.Name}}{{end}}</h1>
-  {{if and (not $f.IsNew) $p.Active}}<a class="link-muted" href="/produk/{{$p.ID}}" target="_blank" rel="noopener">Lihat di toko ↗</a>{{end}}
+  {{if and (not $f.IsNew) $p.Active}}<a class="btn btn--ghost btn--sm" href="/produk/{{$p.ID}}" target="_blank" rel="noopener">Lihat di toko{{icon "external"}}</a>{{end}}
 </div>
 
 {{if and (not $f.IsNew) (not $p.Active)}}
-<div class="alert alert--warn">📦 Produk ini diarsipkan dan tidak tampil di toko.</div>
+<div class="alert alert--warn">{{icon "archive"}}<p>Produk ini diarsipkan dan tidak tampil di toko.</p></div>
 {{end}}
 
 <form method="post" enctype="multipart/form-data" class="form"
@@ -82,7 +87,7 @@
           <label class="btn btn--ghost file-btn">
             <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" id="photo-input"
               class="visually-hidden" aria-labelledby="photo-label" />
-            <span aria-hidden="true">📷</span>
+            {{icon "camera"}}
             <span id="photo-name">{{if $p.Image}}Pilih foto baru{{else}}Pilih foto{{end}}</span>
           </label>
         </div>
@@ -109,7 +114,7 @@
         <input name="v_color" value="{{.Color}}" placeholder="mis. Hitam" aria-label="Warna" maxlength="40" />
         <input name="v_size" value="{{.Size}}" placeholder="mis. M" aria-label="Ukuran" maxlength="40" />
         <input name="v_stock" value="{{.Stock}}" inputmode="numeric" aria-label="Stok" class="num" />
-        <button type="button" class="btn btn--ghost btn--icon" data-remove-row aria-label="Hapus varian">✕</button>
+        <button type="button" class="btn btn--ghost btn--icon" data-remove-row aria-label="Hapus varian">{{icon "close"}}</button>
       </div>
       {{end}}
     </div>
@@ -119,16 +124,16 @@
         <input name="v_color" placeholder="mis. Hitam" aria-label="Warna" maxlength="40" />
         <input name="v_size" placeholder="mis. M" aria-label="Ukuran" maxlength="40" />
         <input name="v_stock" value="0" inputmode="numeric" aria-label="Stok" class="num" />
-        <button type="button" class="btn btn--ghost btn--icon" data-remove-row aria-label="Hapus varian">✕</button>
+        <button type="button" class="btn btn--ghost btn--icon" data-remove-row aria-label="Hapus varian">{{icon "close"}}</button>
       </div>
     </template>
 
     <div class="actions">
-      <button type="button" class="btn btn--ghost" id="add-variant">＋ Tambah varian</button>
+      <button type="button" class="btn btn--ghost" id="add-variant">{{icon "plus"}}Tambah varian</button>
     </div>
 
     <details class="generator">
-      <summary>⚡ Buat banyak varian sekaligus</summary>
+      <summary>{{icon "layers"}}Buat banyak varian sekaligus</summary>
       <div class="row">
         <label class="field">
           <span>Warna (pisahkan dengan koma)</span>
@@ -149,28 +154,29 @@
         <input id="gen-stock" value="0" inputmode="numeric" />
       </label>
       <button type="button" class="btn btn--primary btn--sm" id="gen-run">Tambahkan kombinasi</button>
+      <p class="small gen-result" id="gen-result" role="status"></p>
     </details>
   </section>
 
   <div class="sticky-actions">
-    <button class="btn btn--primary btn--lg">💾 Simpan</button>
-    <a class="btn btn--ghost" href="/admin/products">Batal</a>
+    <button class="btn btn--primary btn--lg">Simpan produk</button>
+    <a class="btn btn--ghost" href="/admin/products{{if and (not $f.IsNew) (not $p.Active)}}?arsip=1{{end}}">Batal</a>
   </div>
 </form>
 
 {{if not $f.IsNew}}
 <section class="card danger-zone">
   {{if $p.Active}}
-  <form method="post" action="/admin/products/{{$p.ID}}/archive" data-confirm="Arsipkan produk ini? Produk tidak akan tampil di toko, tapi riwayat pesanan tetap aman.">
+  <form method="post" action="/admin/products/{{$p.ID}}/archive" data-confirm="Arsipkan produk ini? Produk tidak akan tampil di toko, tapi riwayat pesanan tetap aman." data-confirm-ok="Arsipkan">
     <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
     <p><strong>Arsipkan produk</strong> — sembunyikan dari toko tanpa menghapus riwayat pesanan.</p>
-    <button class="btn btn--danger">📦 Arsipkan</button>
+    <button class="btn btn--danger">{{icon "archive"}}Arsipkan</button>
   </form>
   {{else}}
   <form method="post" action="/admin/products/{{$p.ID}}/restore">
     <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
     <p><strong>Tampilkan lagi</strong> di toko.</p>
-    <button class="btn btn--primary">↩️ Tampilkan di toko</button>
+    <button class="btn btn--primary">{{icon "restore"}}Tampilkan di toko</button>
   </form>
   {{end}}
 </section>

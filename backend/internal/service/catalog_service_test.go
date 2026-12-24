@@ -132,20 +132,45 @@ func TestBrandValidation(t *testing.T) {
 
 func TestDeleteBrand(t *testing.T) {
 	f := newFixture(t)
-	if err := f.catalog.DeleteBrand(findBrand(t, f, "lainnya").ID); !errors.Is(err, domain.ErrInvalidInput) {
+	if err := f.catalog.DeleteBrand(findBrand(t, f, "lainnya").ID, "rabbani"); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Errorf("delete lainnya: %v", err)
 	}
 	if r := findBrand(t, f, "rabbani"); r.Products == 0 {
 		t.Fatal("seed: rabbani has no products")
-	} else if err := f.catalog.DeleteBrand(r.ID); !errors.Is(err, domain.ErrInvalidInput) {
+	} else if err := f.catalog.DeleteBrand(r.ID, ""); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Errorf("delete brand in use: %v", err)
 	}
 	nb, _ := f.catalog.AddBrand("Kosong")
-	if err := f.catalog.DeleteBrand(nb.ID); err != nil {
+	if err := f.catalog.DeleteBrand(nb.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.catalog.DeleteBrand(nb.ID); !errors.Is(err, domain.ErrNotFound) {
+	if err := f.catalog.DeleteBrand(nb.ID, ""); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("delete twice: %v", err)
+	}
+}
+
+func TestDeleteBrand_MovesProducts(t *testing.T) {
+	f := newFixture(t)
+	r, other := findBrand(t, f, "rabbani"), findBrand(t, f, "lainnya")
+	for _, bad := range []string{"rabbani", "tidak-ada"} {
+		if err := f.catalog.DeleteBrand(r.ID, bad); !errors.Is(err, domain.ErrInvalidInput) {
+			t.Errorf("move to %q: %v", bad, err)
+		}
+	}
+	if got := findBrand(t, f, "rabbani").Products; got != r.Products {
+		t.Fatalf("failed delete changed products: %d, want %d", got, r.Products)
+	}
+	if err := f.catalog.DeleteBrand(r.ID, "lainnya"); err != nil {
+		t.Fatal(err)
+	}
+	if got := findBrand(t, f, "lainnya").Products; got != other.Products+r.Products {
+		t.Errorf("lainnya has %d products, want %d", got, other.Products+r.Products)
+	}
+	brands, _ := f.catalog.Brands(true)
+	for _, b := range brands {
+		if b.Slug == "rabbani" {
+			t.Error("brand not deleted")
+		}
 	}
 }
 

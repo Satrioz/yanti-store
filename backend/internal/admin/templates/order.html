@@ -1,6 +1,11 @@
 {{define "content"}}
 {{$o := .Data.Order}}
-<p><a href="/admin/orders" class="link-muted">← Semua pesanan</a></p>
+<div class="crumbs">
+  <a class="back" href="/admin/orders">{{icon "back"}}<span>Kembali ke Pesanan</span></a>
+  <nav class="crumbs__trail" aria-label="Posisi halaman">
+    <a href="/admin/orders">Pesanan</a>{{icon "next"}}<span aria-current="page">#{{$o.ID}}</span>
+  </nav>
+</div>
 <div class="page-head">
   <h1 class="page-title">Pesanan #{{$o.ID}}</h1>
   <span class="status status--{{$o.Status}} status--lg">{{statusLabel $o.Status}}</span>
@@ -19,7 +24,7 @@
       <dt>Dipesan</dt><dd>{{datetime $o.CreatedAt}}</dd>
     </dl>
     <a class="btn btn--wa btn--block" href="{{waChat $o.CustomerPhone .Data.Greeting}}" target="_blank" rel="noopener">
-      💬 Chat pelanggan di WhatsApp
+      {{icon "chat"}}Chat pelanggan di WhatsApp
     </a>
   </section>
 
@@ -34,11 +39,11 @@
       <div class="actions">
       {{range $next}}
         <form method="post" action="/admin/orders/{{$o.ID}}/status"
-          {{if eq . "batal"}}data-confirm="Batalkan pesanan #{{$o.ID}}? Stok akan dikembalikan."{{end}}>
+          {{if eq . "batal"}}data-confirm="Batalkan pesanan #{{$o.ID}}? Stok akan dikembalikan." data-confirm-ok="Batalkan pesanan"{{end}}>
           <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
           <input type="hidden" name="status" value="{{.}}" />
           <button class="btn {{if eq . "batal"}}btn--danger{{else}}btn--primary{{end}}">
-            {{if eq . "dikonfirmasi"}}✅ Konfirmasi pesanan{{else if eq . "dikirim"}}🚚 Tandai dikirim / siap diambil{{else if eq . "selesai"}}🎉 Tandai selesai{{else}}✕ Batalkan{{end}}
+            {{if eq . "dikonfirmasi"}}{{icon "check"}}Konfirmasi pesanan{{else if eq . "dikirim"}}{{icon "truck"}}Tandai dikirim / siap diambil{{else if eq . "selesai"}}{{icon "check"}}Tandai selesai{{else}}{{icon "close"}}Batalkan{{end}}
           </button>
         </form>
       {{end}}
@@ -51,7 +56,7 @@
 
 <section class="card">
   <h2 class="card__title">Produk</h2>
-  <table class="table">
+  <div class="table-wrap"><table class="table table--items">
     <thead><tr><th>Produk</th><th>Varian</th><th class="num">Harga</th><th class="num">Jml</th><th class="num">Subtotal</th></tr></thead>
     <tbody>
       {{range $o.Items}}
@@ -69,6 +74,6 @@
       <tr><td colspan="4">Ongkir</td><td class="num">{{if eq $o.DeliveryMethod "luar"}}dikonfirmasi via WA{{else}}{{rupiah $o.ShippingFee}}{{end}}</td></tr>
       <tr class="total"><td colspan="4">Total</td><td class="num">{{rupiah $o.Total}}</td></tr>
     </tfoot>
-  </table>
+  </table></div>
 </section>
 {{end}}

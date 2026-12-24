@@ -30,7 +30,9 @@ type CatalogService interface {
 
 	AddBrand(name string) (*domain.Brand, error)
 	UpdateBrand(id int, name, color string, active bool) error
-	DeleteBrand(id int) error
+	// DeleteBrand deletes a brand. When products still use it, moveTo must be
+	// the slug of the brand they move to; otherwise it may be empty.
+	DeleteBrand(id int, moveTo string) error
 
 	AddCategory(name, emoji, typ string) (*domain.Category, error)
 	UpdateCategory(id int, name, emoji string, active bool) error
@@ -207,7 +209,7 @@ func (s *catalogService) UpdateBrand(id int, input, color string, active bool) e
 	return s.repo.UpdateBrand(b, key)
 }
 
-func (s *catalogService) DeleteBrand(id int) error {
+func (s *catalogService) DeleteBrand(id int, moveTo string) error {
 	b, err := s.repo.FindBrand(id)
 	if err != nil {
 		return err
@@ -215,10 +217,20 @@ func (s *catalogService) DeleteBrand(id int) error {
 	if b.Slug == "lainnya" {
 		return invalid("brand Lainnya dipakai untuk produk tanpa brand, tidak bisa dihapus")
 	}
-	if b.Products > 0 {
-		return invalid("brand %s masih dipakai %d produk: pindahkan produknya dulu, atau sembunyikan brand ini", b.Name, b.Products)
+	if b.Products == 0 {
+		return s.repo.DeleteBrand(b, "")
 	}
-	return s.repo.DeleteBrand(id)
+	if moveTo == "" {
+		return invalid("brand %s masih dipakai %d produk: pilih brand tujuan untuk produknya", b.Name, b.Products)
+	}
+	target, err := s.repo.FindBrandBySlug(moveTo)
+	if err != nil {
+		return err
+	}
+	if target == nil || target.ID == b.ID {
+		return invalid("brand tujuan tidak valid, pilih brand lain dari daftar")
+	}
+	return s.repo.DeleteBrand(b, target.Slug)
 }
 
 func (s *catalogService) Category(slug string) (*domain.Category, error) {
