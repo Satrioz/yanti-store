@@ -147,6 +147,12 @@ Tidak ada endpoint publik untuk membaca pesanan; pesanan hanya terlihat di admin
   saat pesanan dibatalkan.
 - **Status pesanan:** `menunggu → dikonfirmasi → dikirim → selesai`, dan `batal` dari
   menunggu/dikonfirmasi. Transisi diatur di `domain/order.go`.
+- **Chat admin ke pelanggan** disusun di `admin/messages.go` menurut status, cara bayar, dan
+  cara kirim. Jangan pakai emoji di pesan WhatsApp: rusak di WhatsApp Desktop lewat link `wa.me`.
+- **Pengiriman & pembayaran tidak punya nilai bawaan:** pembeli harus memilih, dan server
+  menolak pesanan yang kosong. `orders.location` berisi `""` (alamat tertulis saja), `"wa"`
+  (dikirim lewat chat), atau `"lat,lng"` dari GPS. Pesanan ambil di toko tidak menyimpan lokasi.
+  GPS browser hanya jalan di HTTPS (atau `localhost`).
 - **Brand & kategori** ada di tabel `brands` dan `categories` (migrasi `0002`); produk
   menyimpan slug-nya. Brand diketik bebas di form produk: `CatalogService.ResolveBrand`
   mencocokkan nama atau slug tanpa peduli huruf besar/kecil, dan membuat brand baru bila

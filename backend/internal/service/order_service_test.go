@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -125,6 +126,54 @@ func TestCreate_ShippingZoneAddsFee(t *testing.T) {
 	req.ZoneID = 9999
 	if _, err := f.orders.Create(req); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Errorf("unknown zone: err = %v", err)
+	}
+}
+
+func TestCreate_DeliveryAndPaymentMustBeChosen(t *testing.T) {
+	f := newFixture(t)
+	req := f.request(t)
+	req.DeliveryMethod = ""
+	if _, err := f.orders.Create(req); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Errorf("no delivery method: %v", err)
+	}
+	req = f.request(t)
+	req.PaymentMethod = ""
+	if _, err := f.orders.Create(req); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Errorf("no payment method: %v", err)
+	}
+}
+
+func TestCreate_Location(t *testing.T) {
+	f := newFixture(t)
+	req := f.request(t)
+	req.DeliveryMethod, req.PaymentMethod = domain.DeliveryOutside, domain.PaymentTransfer
+	for _, bad := range []string{"rumah", "91,105", "-5.1,181", "-5.1", "1,2&x=<b>", "https://evil.example"} {
+		req.Location = bad
+		if _, err := f.orders.Create(req); !errors.Is(err, domain.ErrInvalidInput) {
+			t.Errorf("location %q: %v", bad, err)
+		}
+	}
+	for loc, url := range map[string]string{
+		"": "", domain.LocationViaWA: "",
+		"-5.123456,105.654321": "https://www.google.com/maps?q=-5.123456,105.654321",
+	} {
+		req.Location = loc
+		o, err := f.orders.Create(req)
+		if err != nil {
+			t.Fatalf("location %q: %v", loc, err)
+		}
+		if o, _ = f.orders.GetByID(o.ID); o.Location != loc || o.MapsURL() != url {
+			t.Errorf("location %q: got %q, %q", loc, o.Location, o.MapsURL())
+		}
+		if err := f.orders.UpdateStatus(o.ID, domain.StatusCancelled); err != nil { // return the stock
+			t.Fatal(err)
+		}
+	}
+	// Pickup orders never store where the customer is.
+	req = f.request(t)
+	req.Location = "-5.123456,105.654321"
+	if o, err := f.orders.Create(req); err != nil || o.Location != "" {
+		t.Errorf("pickup keeps location: %+v, %v", o, err)
 	}
 }
 
@@ -281,6 +330,132 @@ func TestStatusTransitions(t *testing.T) {
 	}
 }
 
+func TestList_Filter(t *testing.T) {
+	f := newFixture(t)
+	create := func(name, phone, payment string) *domain.Order {
+		t.Helper()
+		req := f.request(t)
+		req.Items[0].Qty = 1
+		req.CustomerName, req.CustomerPhone, req.PaymentMethod = name, phone, payment
+		o, err := f.orders.Create(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return o
+	}
+	siti := create("Siti 100%", "081234567890", domain.PaymentTransfer)
+	budi := create("Budi", "6285711112222", domain.PaymentCOD)
+	if err := f.orders.UpdateStatus(budi.ID, domain.StatusConfirmed); err != nil {
+		t.Fatal(err)
+	}
+	both := []int{budi.ID, siti.ID}
+
+	tests := []struct {
+		name string
+		f    domain.OrderFilter
+		want []int
+	}{
+		{"all", domain.OrderFilter{}, both},
+		{"name, any case", domain.OrderFilter{Query: " siti "}, []int{siti.ID}},
+		{"percent is literal", domain.OrderFilter{Query: "%"}, []int{siti.ID}},
+		{"order number", domain.OrderFilter{Query: "#2"}, []int{budi.ID}},
+		{"phone saved with 0, searched with +62", domain.OrderFilter{Query: "+62 812-3456"}, []int{siti.ID}},
+		{"phone saved with 62, searched with 0", domain.OrderFilter{Query: "08571111"}, []int{budi.ID}},
+		{"product", domain.OrderFilter{Query: siti.Items[0].Name}, both},
+		{"payment", domain.OrderFilter{Payment: domain.PaymentCOD}, []int{budi.ID}},
+		{"status", domain.OrderFilter{Status: domain.StatusPending}, []int{siti.ID}},
+		{"combined", domain.OrderFilter{Query: "Budi", Status: domain.StatusPending}, nil},
+		{"since", domain.OrderFilter{Since: time.Now().Add(time.Hour)}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, _, err := f.orders.List(tt.f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var ids []int
+			for _, o := range got {
+				ids = append(ids, o.ID)
+			}
+			if !slices.Equal(ids, tt.want) {
+				t.Errorf("got %v, want %v", ids, tt.want)
+			}
+		})
+	}
+
+	// Counts follow the search but not the chosen status.
+	_, counts, _ := f.orders.List(domain.OrderFilter{Query: "Budi", Status: domain.StatusPending})
+	if counts[domain.StatusConfirmed] != 1 || counts[domain.StatusPending] != 0 {
+		t.Errorf("counts = %v", counts)
+	}
+}
+
+func TestDeleteAll(t *testing.T) {
+	for _, returnStock := range []bool{true, false} {
+		f := newFixture(t)
+		req := f.request(t)
+		req.Items[0].Qty = 1
+		v := req.Items[0].VariantID
+		before := f.stock(t, 1, v)
+		done, err := f.orders.Create(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.orders.UpdateStatus(done.ID, domain.StatusConfirmed)
+		cancelled, err := f.orders.Create(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.orders.Cancel(cancelled.ID, "tes") // already gave its stock back
+
+		if n, err := f.orders.DeleteAll(returnStock); err != nil || n != 2 {
+			t.Fatalf("n=%d err=%v", n, err)
+		}
+		want := before
+		if !returnStock {
+			want--
+		}
+		if s := f.stock(t, 1, v); s != want {
+			t.Errorf("returnStock=%v: stock = %d, want %d", returnStock, s, want)
+		}
+		if m, _ := f.orders.Months(); len(m) != 0 {
+			t.Errorf("months = %v", m)
+		}
+		next, err := f.orders.Create(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _ := f.orders.GetByID(next.ID)
+		if got.ID != 1 || len(got.Items) != len(req.Items) {
+			t.Errorf("next order: id=%d items=%d, want 1 and %d", got.ID, len(got.Items), len(req.Items))
+		}
+	}
+}
+
+func TestCancel_NeedsReason(t *testing.T) {
+	f := newFixture(t)
+	req := f.request(t)
+	v := req.Items[0].VariantID
+	before := f.stock(t, 1, v)
+	o, err := f.orders.Create(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.orders.Cancel(o.ID, "  "); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Fatalf("empty reason: err = %v", err)
+	}
+	if err := f.orders.Cancel(o.ID, " stok rusak "); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := f.orders.GetByID(o.ID)
+	if got.Status != domain.StatusCancelled || got.CancelReason != "stok rusak" {
+		t.Errorf("status=%s reason=%q", got.Status, got.CancelReason)
+	}
+	if s := f.stock(t, 1, v); s != before {
+		t.Errorf("stock = %d, want %d", s, before)
+	}
+}
+
 func TestCancelExpired(t *testing.T) {
 	f := newFixture(t)
 	req := f.request(t)
@@ -302,6 +477,9 @@ func TestCancelExpired(t *testing.T) {
 	got, _ := f.orders.GetByID(old.ID)
 	if got.Status != domain.StatusCancelled {
 		t.Errorf("old order status = %s", got.Status)
+	}
+	if got.CancelReason == "" {
+		t.Error("expired order has no cancel reason")
 	}
 	if s := f.stock(t, 1, v); s != before-1 {
 		t.Errorf("stock = %d, want %d (only the confirmed order holds stock)", s, before-1)

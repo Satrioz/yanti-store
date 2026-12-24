@@ -64,7 +64,7 @@
   {{else}}
   <p class="empty">Belum ada zona. Pelanggan hanya bisa memilih ambil di toko atau luar daerah.</p>
   {{end}}
-  <form method="post" action="/admin/zones" class="form row row--end">
+  <form method="post" action="/admin/zones" class="form row row--end zone-form">
     <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
     <label class="field">
       <span>Nama zona</span>
@@ -74,7 +74,7 @@
       <span>Ongkir (Rp)</span>
       <input name="fee" required inputmode="numeric" value="0" />
     </label>
-    <button class="btn btn--primary">{{icon "plus"}}Tambah</button>
+    <button class="btn btn--primary">{{icon "plus"}}Tambah zona</button>
   </form>
 </section>
 
@@ -98,5 +98,24 @@
     </div>
     <button class="btn btn--primary">Ganti password</button>
   </form>
+</section>
+
+<section class="card" id="hapus-pesanan">
+  <h2 class="card__title">Hapus semua pesanan</h2>
+  <p class="muted small">Untuk membersihkan pesanan percobaan sebelum toko dibuka. Riwayat pesanan dan omzet dihapus,
+    dan pesanan berikutnya mulai lagi dari #1. Produk, brand, dan pengaturan tidak ikut terhapus.</p>
+  <details class="reveal">
+    <summary class="btn btn--danger">{{icon "trash"}}<span class="reveal__closed">Hapus semua pesanan</span><span class="reveal__open">Tidak jadi hapus</span>{{icon "down"}}</summary>
+    <form method="post" action="/admin/orders/delete-all" class="cancel">
+      <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+      <p class="small">Database dicadangkan dulu secara otomatis. Kalau riwayatnya masih perlu, <a href="/admin/orders.csv" download>unduh CSV semua pesanan</a> lebih dulu.</p>
+      <label class="check"><input type="checkbox" name="return_stock" value="1" checked /> Kembalikan stok barang dari pesanan yang tidak batal</label>
+      <label class="field">
+        <span>Ketik HAPUS untuk melanjutkan</span>
+        <input name="confirm" required autocomplete="off" autocapitalize="characters" pattern="\s*[Hh][Aa][Pp][Uu][Ss]\s*" title="Ketik HAPUS" />
+      </label>
+      <button class="btn btn--danger-solid">Ya, hapus semua pesanan</button>
+    </form>
+  </details>
 </section>
 {{end}}

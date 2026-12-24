@@ -3,6 +3,8 @@ package repository
 import (
 	"database/sql"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,11 +19,21 @@ type OrderRepository interface {
 	// Items must not repeat a variant (merge them first).
 	Create(o *domain.Order) (*domain.Order, error)
 	FindByID(id int) (*domain.Order, error)
-	// List returns orders newest first; status "" means all statuses.
-	List(status string, limit int) ([]domain.Order, error)
+	// List returns matching orders, newest first; limit -1 means all.
+	List(f domain.OrderFilter, limit int) ([]domain.Order, error)
+	// CountByStatus counts matching orders per status, ignoring f.Status.
+	CountByStatus(f domain.OrderFilter) (map[string]int, error)
+	// Months returns the months ("2026-12") that have orders, newest first.
+	Months() ([]string, error)
+	// DeleteAll removes every order and returns how many there were. Order
+	// numbers start at 1 again. With returnStock, the items of orders that
+	// were not cancelled go back into stock.
+	DeleteAll(returnStock bool) (int, error)
 	// UpdateStatus moves an order to a new status, returning reserved stock
 	// when it is cancelled. Invalid transitions return ErrInvalidInput.
 	UpdateStatus(id int, to string) error
+	// Cancel is UpdateStatus to cancelled, keeping the reason.
+	Cancel(id int, reason string) error
 	// CancelExpired cancels pending orders created before cutoff and
 	// returns how many were cancelled.
 	CancelExpired(cutoff time.Time) (int, error)
@@ -67,9 +79,9 @@ func (r *sqlOrderRepo) Create(o *domain.Order) (*domain.Order, error) {
 	o.Status = domain.StatusPending
 	o.CreatedAt, o.UpdatedAt = now, now
 	res, err := tx.Exec(`INSERT INTO orders (customer_name, customer_phone, address, note,
-		delivery_method, zone_name, payment_method, subtotal, shipping_fee, total, status, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		o.CustomerName, o.CustomerPhone, o.Address, o.Note, o.DeliveryMethod, o.ZoneName,
+		delivery_method, zone_name, location, payment_method, subtotal, shipping_fee, total, status, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		o.CustomerName, o.CustomerPhone, o.Address, o.Note, o.DeliveryMethod, o.ZoneName, o.Location,
 		o.PaymentMethod, o.Subtotal, o.ShippingFee, o.Total, o.Status, now.Unix(), now.Unix())
 	if err != nil {
 		return nil, fmt.Errorf("insert order: %w", err)
@@ -90,14 +102,14 @@ func (r *sqlOrderRepo) Create(o *domain.Order) (*domain.Order, error) {
 	return o, nil
 }
 
-const orderCols = `id, customer_name, customer_phone, address, note, delivery_method, zone_name,
-	payment_method, subtotal, shipping_fee, total, status, created_at, updated_at`
+const orderCols = `id, customer_name, customer_phone, address, note, delivery_method, zone_name, location,
+	payment_method, subtotal, shipping_fee, total, status, cancel_reason, created_at, updated_at`
 
 func scanOrder(row interface{ Scan(...any) error }) (domain.Order, error) {
 	var o domain.Order
 	var created, updated int64
 	err := row.Scan(&o.ID, &o.CustomerName, &o.CustomerPhone, &o.Address, &o.Note, &o.DeliveryMethod,
-		&o.ZoneName, &o.PaymentMethod, &o.Subtotal, &o.ShippingFee, &o.Total, &o.Status, &created, &updated)
+		&o.ZoneName, &o.Location, &o.PaymentMethod, &o.Subtotal, &o.ShippingFee, &o.Total, &o.Status, &o.CancelReason, &created, &updated)
 	o.CreatedAt = time.Unix(created, 0).In(domain.WIB)
 	o.UpdatedAt = time.Unix(updated, 0).In(domain.WIB)
 	return o, err
@@ -119,17 +131,135 @@ func (r *sqlOrderRepo) FindByID(id int) (*domain.Order, error) {
 	return &o, nil
 }
 
-func (r *sqlOrderRepo) List(status string, limit int) ([]domain.Order, error) {
-	q := `SELECT ` + orderCols + ` FROM orders`
-	args := []any{}
-	if status != "" {
-		q += ` WHERE status = ?`
-		args = append(args, status)
-	}
-	q += ` ORDER BY created_at DESC, id DESC LIMIT ?`
-	args = append(args, limit)
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
-	rows, err := r.db.Query(q, args...)
+// orderWhere builds the WHERE clause (or "") of a filter.
+func orderWhere(f domain.OrderFilter) (string, []any) {
+	var conds []string
+	var args []any
+	add := func(cond string, a ...any) {
+		conds = append(conds, cond)
+		args = append(args, a...)
+	}
+	if f.Status != "" {
+		add(`status = ?`, f.Status)
+	}
+	if f.Payment != "" {
+		add(`payment_method = ?`, f.Payment)
+	}
+	if f.Delivery != "" {
+		add(`delivery_method = ?`, f.Delivery)
+	}
+	if !f.Since.IsZero() {
+		add(`created_at >= ?`, f.Since.Unix())
+	}
+	if !f.Until.IsZero() {
+		add(`created_at < ?`, f.Until.Unix())
+	}
+	if f.Query != "" {
+		like := `%` + likeEscaper.Replace(f.Query) + `%`
+		match := []string{
+			`customer_name LIKE ? ESCAPE '\'`,
+			`id IN (SELECT order_id FROM order_items WHERE name LIKE ? ESCAPE '\')`,
+		}
+		matchArgs := []any{like, like}
+		if id, err := strconv.Atoi(strings.TrimPrefix(f.Query, "#")); err == nil {
+			match, matchArgs = append(match, `id = ?`), append(matchArgs, id)
+		}
+		if phone := phoneSearch(f.Query); phone != "" {
+			match, matchArgs = append(match, `customer_phone LIKE ?`), append(matchArgs, `%`+phone+`%`)
+		}
+		add(`(`+strings.Join(match, ` OR `)+`)`, matchArgs...)
+	}
+	if len(conds) == 0 {
+		return "", nil
+	}
+	return ` WHERE ` + strings.Join(conds, ` AND `), args
+}
+
+// phoneSearch returns the digits to look for when q looks like a phone number.
+// The 0 / 62 prefix is dropped because customers type either one. Fewer than
+// four digits would match nearly every number, so those are not searched.
+func phoneSearch(q string) string {
+	if strings.Trim(q, "0123456789 +-") != "" {
+		return ""
+	}
+	d := strings.NewReplacer(" ", "", "+", "", "-", "").Replace(q)
+	if len(d) < 4 {
+		return ""
+	}
+	if strings.HasPrefix(d, "62") {
+		return d[2:]
+	}
+	return strings.TrimPrefix(d, "0")
+}
+
+func (r *sqlOrderRepo) CountByStatus(f domain.OrderFilter) (map[string]int, error) {
+	f.Status = ""
+	where, args := orderWhere(f)
+	rows, err := r.db.Query(`SELECT status, COUNT(*) FROM orders`+where+` GROUP BY status`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	counts := map[string]int{}
+	for rows.Next() {
+		var s string
+		var n int
+		if err := rows.Scan(&s, &n); err != nil {
+			return nil, err
+		}
+		counts[s] = n
+	}
+	return counts, rows.Err()
+}
+
+func (r *sqlOrderRepo) Months() ([]string, error) {
+	rows, err := r.db.Query(`SELECT DISTINCT strftime('%Y-%m', created_at, 'unixepoch', '+7 hours') AS m
+		FROM orders ORDER BY m DESC`) // WIB
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var months []string
+	for rows.Next() {
+		var m string
+		if err := rows.Scan(&m); err != nil {
+			return nil, err
+		}
+		months = append(months, m)
+	}
+	return months, rows.Err()
+}
+
+func (r *sqlOrderRepo) DeleteAll(returnStock bool) (int, error) {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	if returnStock {
+		if _, err := tx.Exec(`UPDATE product_variants SET stock = stock + COALESCE((
+				SELECT SUM(oi.qty) FROM order_items oi JOIN orders o ON o.id = oi.order_id
+				WHERE oi.variant_id = product_variants.id AND o.status <> ?), 0)`,
+			domain.StatusCancelled); err != nil {
+			return 0, fmt.Errorf("return stock: %w", err)
+		}
+	}
+	// Items go too (ON DELETE CASCADE). The id column has no AUTOINCREMENT,
+	// so an empty table numbers from 1.
+	res, err := tx.Exec(`DELETE FROM orders`)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return int(n), tx.Commit()
+}
+
+func (r *sqlOrderRepo) List(f domain.OrderFilter, limit int) ([]domain.Order, error) {
+	where, args := orderWhere(f)
+	rows, err := r.db.Query(`SELECT `+orderCols+` FROM orders`+where+
+		` ORDER BY created_at DESC, id DESC LIMIT ?`, append(args, limit)...)
 	if err != nil {
 		return nil, err
 	}
@@ -160,9 +290,15 @@ func (r *sqlOrderRepo) List(status string, limit int) ([]domain.Order, error) {
 
 func (r *sqlOrderRepo) itemsFor(ids []int) (map[int][]domain.OrderItem, error) {
 	out := make(map[int][]domain.OrderItem)
-	if len(ids) == 0 {
-		return out, nil
+	for chunk := range slices.Chunk(ids, 500) { // SQLite limits the number of "?"
+		if err := r.addItems(out, chunk); err != nil {
+			return nil, err
+		}
 	}
+	return out, nil
+}
+
+func (r *sqlOrderRepo) addItems(out map[int][]domain.OrderItem, ids []int) error {
 	ph := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
 	args := make([]any, len(ids))
 	for i, id := range ids {
@@ -171,7 +307,7 @@ func (r *sqlOrderRepo) itemsFor(ids []int) (map[int][]domain.OrderItem, error) {
 	rows, err := r.db.Query(`SELECT order_id, COALESCE(product_id, 0), COALESCE(variant_id, 0), name, emoji,
 		price, color, size, qty, subtotal FROM order_items WHERE order_id IN (`+ph+`) ORDER BY id`, args...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -179,11 +315,11 @@ func (r *sqlOrderRepo) itemsFor(ids []int) (map[int][]domain.OrderItem, error) {
 		var it domain.OrderItem
 		if err := rows.Scan(&orderID, &it.ProductID, &it.VariantID, &it.Name, &it.Emoji,
 			&it.Price, &it.Color, &it.Size, &it.Qty, &it.Subtotal); err != nil {
-			return nil, err
+			return err
 		}
 		out[orderID] = append(out[orderID], it)
 	}
-	return out, rows.Err()
+	return rows.Err()
 }
 
 func (r *sqlOrderRepo) UpdateStatus(id int, to string) error {
@@ -193,6 +329,21 @@ func (r *sqlOrderRepo) UpdateStatus(id int, to string) error {
 	}
 	defer tx.Rollback()
 	if err := updateStatusTx(tx, id, to); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (r *sqlOrderRepo) Cancel(id int, reason string) error {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := updateStatusTx(tx, id, domain.StatusCancelled); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE orders SET cancel_reason = ? WHERE id = ?`, reason, id); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -225,25 +376,32 @@ func updateStatusTx(tx *sql.Tx, id int, to string) error {
 }
 
 func (r *sqlOrderRepo) CancelExpired(cutoff time.Time) (int, error) {
-	rows, err := r.db.Query(`SELECT id FROM orders WHERE status = ? AND created_at < ?`,
+	rows, err := r.db.Query(`SELECT id, payment_method, delivery_method FROM orders WHERE status = ? AND created_at < ?`,
 		domain.StatusPending, cutoff.Unix())
 	if err != nil {
 		return 0, err
 	}
 	var ids []int
+	var reasons []string
 	for rows.Next() {
 		var id int
-		if err := rows.Scan(&id); err != nil {
+		var payment, delivery string
+		if err := rows.Scan(&id, &payment, &delivery); err != nil {
 			rows.Close()
 			return 0, err
 		}
-		ids = append(ids, id)
+		reason := "pesanan belum dikonfirmasi sampai batas waktu"
+		// Outside orders may still be waiting for the shipping fee, not for money.
+		if payment == domain.PaymentTransfer && delivery != domain.DeliveryOutside {
+			reason = "pembayaran belum kami terima sampai batas waktu"
+		}
+		ids, reasons = append(ids, id), append(reasons, reason)
 	}
 	rows.Close()
 
 	n := 0
-	for _, id := range ids {
-		if err := r.UpdateStatus(id, domain.StatusCancelled); err != nil {
+	for i, id := range ids {
+		if err := r.Cancel(id, reasons[i]); err != nil {
 			return n, fmt.Errorf("cancel order %d: %w", id, err)
 		}
 		n++
@@ -251,8 +409,8 @@ func (r *sqlOrderRepo) CancelExpired(cutoff time.Time) (int, error) {
 	return n, nil
 }
 
-// revenueStatuses are statuses whose orders count as sales.
-const revenueStatuses = `('dikonfirmasi', 'dikirim', 'selesai')`
+// revenueStatuses is domain.RevenueStatuses as an SQL list.
+var revenueStatuses = `('` + strings.Join(domain.RevenueStatuses, `', '`) + `')`
 
 func (r *sqlOrderRepo) Stats(now time.Time) (*domain.Stats, error) {
 	now = now.In(domain.WIB)

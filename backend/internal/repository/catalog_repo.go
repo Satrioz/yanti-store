@@ -26,6 +26,8 @@ type CatalogRepository interface {
 	FindCategoryBySlug(slug string) (*domain.Category, error)
 	FindCategoryByKey(typ, nameKey string) (*domain.Category, error)
 	CreateCategory(c *domain.Category, nameKey string) error
+	// UpdateCategory also gives a changed emoji to the products that took theirs
+	// from this category; products with an emoji of their own keep it.
 	UpdateCategory(c *domain.Category, nameKey string) error
 	DeleteCategory(id int) error
 
@@ -213,12 +215,21 @@ func (r *sqlCatalogRepo) CreateCategory(c *domain.Category, nameKey string) erro
 }
 
 func (r *sqlCatalogRepo) UpdateCategory(c *domain.Category, nameKey string) error {
-	_, err := r.db.Exec(`UPDATE categories SET name = ?, name_key = ?, emoji = ?, active = ? WHERE id = ?`,
-		c.Name, nameKey, c.Emoji, boolInt(c.Active), c.ID)
+	tx, err := r.db.Begin()
 	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`UPDATE products SET emoji = COALESCE(NULLIF(?, ''), ?)
+		WHERE category = ? AND emoji = (SELECT COALESCE(NULLIF(emoji, ''), ?) FROM categories WHERE id = ?)`,
+		c.Emoji, domain.DefaultEmoji, c.Slug, domain.DefaultEmoji, c.ID); err != nil {
+		return fmt.Errorf("update product emoji: %w", err)
+	}
+	if _, err := tx.Exec(`UPDATE categories SET name = ?, name_key = ?, emoji = ?, active = ? WHERE id = ?`,
+		c.Name, nameKey, c.Emoji, boolInt(c.Active), c.ID); err != nil {
 		return fmt.Errorf("update category: %w", err)
 	}
-	return nil
+	return tx.Commit()
 }
 
 func (r *sqlCatalogRepo) DeleteCategory(id int) error {

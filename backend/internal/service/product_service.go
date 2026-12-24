@@ -96,10 +96,6 @@ func (s *productService) Save(p *domain.Product) (int, error) {
 	case len(p.Variants) > maxVariants:
 		return 0, invalid("maksimal %d varian", maxVariants)
 	}
-	if p.Emoji == "" {
-		p.Emoji = "🛍️"
-	}
-
 	seen := map[string]bool{}
 	for i := range p.Variants {
 		v := &p.Variants[i]
@@ -128,6 +124,13 @@ func (s *productService) Save(p *domain.Product) (int, error) {
 	}
 	if cat.Type != p.Type {
 		return 0, invalid("kategori %s bukan untuk %s", cat.Name, typeLabel(p.Type))
+	}
+	// The emoji stands in for a missing photo.
+	if p.Emoji == "" {
+		p.Emoji = cat.Emoji
+	}
+	if p.Emoji == "" {
+		p.Emoji = domain.DefaultEmoji
 	}
 	if p.Brand, err = s.catalog.ResolveBrand(p.Brand); err != nil {
 		return 0, err

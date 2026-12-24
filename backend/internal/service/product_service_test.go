@@ -21,7 +21,7 @@ func TestProductSave_CreateEditVariants(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, _ := f.products.Get(id)
-	if p.Stock != 5 || len(p.Variants) != 2 || p.Emoji == "" {
+	if p.Stock != 5 || len(p.Variants) != 2 || p.Emoji != "🧕" { // emoji of the category
 		t.Fatalf("created = %+v", p)
 	}
 
@@ -97,5 +97,31 @@ func TestStoreSettingsNormalizeWA(t *testing.T) {
 	evil := &domain.StoreSettings{Name: "Toko", WANumber: "081234567890", MapsURL: "javascript:alert(1)"}
 	if err := f.store.SaveSettings(evil); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Errorf("javascript: maps URL accepted: err = %v", err)
+	}
+}
+
+func TestCategoryEmojiReachesProducts(t *testing.T) {
+	f := newFixture(t)
+	id, err := f.products.Save(validProduct())
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := validProduct()
+	own.Name, own.Emoji = "Punya sendiri", "🎀"
+	ownID, err := f.products.Save(own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat, _ := f.catalog.Category("wanita")
+	for _, step := range []struct{ set, want string }{{"🌸", "🌸"}, {"", domain.DefaultEmoji}, {"🧕", "🧕"}} {
+		if err := f.catalog.UpdateCategory(cat.ID, cat.Name, step.set, true); err != nil {
+			t.Fatal(err)
+		}
+		if p, _ := f.products.Get(id); p.Emoji != step.want {
+			t.Errorf("after %q: emoji = %q, want %q", step.set, p.Emoji, step.want)
+		}
+		if p, _ := f.products.Get(ownID); p.Emoji != "🎀" {
+			t.Errorf("own emoji changed to %q", p.Emoji)
+		}
 	}
 }

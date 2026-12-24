@@ -2,6 +2,9 @@ package domain
 
 import "time"
 
+// DefaultEmoji is shown for products without a photo whose category has no emoji.
+const DefaultEmoji = "🛍️"
+
 // WIB is the store's local time zone (Lampung, UTC+7, no DST).
 var WIB = time.FixedZone("WIB", 7*60*60)
 

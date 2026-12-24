@@ -159,7 +159,12 @@ func serve(cfg *config.Config, conn *sql.DB) error {
 
 	admin.New(admin.Config{
 		Auth: authService, Products: productService, Orders: orderService, Store: storeService,
-		Catalog: catalogService, Images: imageService, SecureCookie: cfg.SecureCookies(), TrustProxy: cfg.TrustProxy,
+		Catalog: catalogService, Images: imageService,
+		Backup: func() error {
+			return db.Backup(conn, filepath.Join(cfg.BackupDir(),
+				"sebelum-hapus-pesanan-"+time.Now().Format("2006-01-02-150405")+".db"))
+		},
+		SecureCookie: cfg.SecureCookies(), TrustProxy: cfg.TrustProxy,
 	}).Register(mux)
 
 	mux.HandleFunc("GET /produk/{id}", webHandler.ProductPage)

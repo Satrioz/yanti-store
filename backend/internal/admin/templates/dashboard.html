@@ -42,6 +42,21 @@
       </div>
       {{end}}
     </div>
+    {{if .Data.SalesMonths}}
+    <div class="table-wrap"><table class="table month-table">
+      <thead><tr><th>Bulan</th><th class="num">Pesanan</th><th class="num">Omzet</th><th></th></tr></thead>
+      <tbody>
+        {{range .Data.SalesMonths}}
+        <tr>
+          <td><a href="/admin/orders?waktu={{.Month}}">{{monthName .Month}}</a></td>
+          <td class="num">{{.Orders}}</td>
+          <td class="num">{{rupiah .Revenue}}</td>
+          <td class="num"><a class="btn btn--ghost btn--sm" href="/admin/orders.csv?waktu={{.Month}}" download aria-label="Unduh CSV {{monthName .Month}}">{{icon "download"}}CSV</a></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table></div>
+    {{end}}
   </section>
 
   <section class="card">
