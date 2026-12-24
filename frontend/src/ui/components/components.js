@@ -166,7 +166,7 @@ const Components = (() => {
         <label class="cart-actions__select-all">
           <input type="checkbox" id="cart-select-all" ${allSelected ? "checked" : ""}
             onchange="CartView.toggleSelectAll(this.checked)" />
-          <span>Pilih Semua (${totalCount})</span>
+          <span>Pilih semua (${totalCount})</span>
         </label>
         <div class="cart-actions__right">
           ${
@@ -189,6 +189,7 @@ const Components = (() => {
       <div class="cart-item ${isSelected ? "cart-item--selected" : ""}" data-key="${esc(item.key)}">
         <label class="cart-item__checkbox-wrap">
           <input type="checkbox" class="cart-checkbox"
+            aria-label="Pilih ${esc(item.name)} untuk dipesan"
             ${isSelected ? "checked" : ""} onchange="CartView.toggleSelect(${keyOf},this.checked)" />
         </label>
         <div class="cart-item__img">${_media(item)}</div>
@@ -224,25 +225,40 @@ const Components = (() => {
       .join("");
   }
 
-  /** Ringkasan pesanan di form: item, ongkir sesuai pilihan pengiriman, total. */
-  function orderSummary(items, { subtotal, shippingFee, deliveryMethod }) {
-    const shipping =
-      deliveryMethod === "luar"
-        ? "via WA"
-        : shippingFee
-          ? formatRp(shippingFee)
-          : "Gratis";
+  /**
+   * Ringkasan pesanan di form: item, ongkir sesuai pilihan pengiriman, total.
+   * Ongkir tidak pernah ditulis "Gratis" sebelum pembeli memilih sendiri.
+   */
+  function orderSummary(items, { subtotal, shippingFee, deliveryMethod, zoneId }) {
+    const pending = !deliveryMethod || (deliveryMethod === "antar" && !zoneId);
+    const outside = deliveryMethod === "luar";
+    const shipping = !deliveryMethod
+      ? "Pilih pengiriman dulu"
+      : pending
+        ? "Pilih daerah dulu"
+        : outside
+          ? "Dikabari lewat WhatsApp"
+          : shippingFee
+            ? formatRp(shippingFee)
+            : deliveryMethod === "ambil"
+              ? "Tidak ada (ambil di toko)"
+              : "Gratis";
     return (
       _orderLines(items, "order-summary-item") +
       `<div class="order-summary-item order-summary__sub"><span>Subtotal</span><span>${formatRp(subtotal)}</span></div>
-       <div class="order-summary-item order-summary__sub"><span>Ongkir</span><span>${shipping}</span></div>
-       <div class="order-summary__total"><span>Total</span><span>${formatRp(subtotal + (shippingFee || 0))}</span></div>`
+       <div class="order-summary-item order-summary__sub ${pending ? "order-summary__pending" : ""}"><span>Ongkir</span><span>${shipping}</span></div>
+       <div class="order-summary__total"><span>Total${pending || outside ? " <small>belum termasuk ongkir</small>" : ""}</span><span>${formatRp(subtotal + (shippingFee || 0))}</span></div>`
     );
   }
 
   function orderSuccess(order, waUrl, waOpened) {
-    const bankInfo =
-      order.paymentMethod === "transfer" ? StoreService.get().bank_info : "";
+    // Luar daerah: totalnya belum final, jadi rekening jangan ditampilkan dulu.
+    const outside = order.deliveryMethod === "luar";
+    const bankInfo = outside
+      ? "Jangan transfer dulu. Ongkir kami cek, lalu total akhir dan cara bayarnya kami kabari lewat WhatsApp."
+      : order.paymentMethod === "transfer"
+        ? StoreService.get().bank_info
+        : "";
     const waNote = waOpened
       ? `📲 WhatsApp toko sudah dibuka di tab baru. Tekan <strong>Kirim</strong> di sana
          agar pesananmu sampai ke penjual.`
@@ -258,7 +274,7 @@ const Components = (() => {
           ${_orderLines(order.items, "order-success__item")}
           ${order.shippingFee ? `<div class="order-success__item"><span>Ongkir${order.zoneName ? ` (${esc(order.zoneName)})` : ""}</span><span>${formatRp(order.shippingFee)}</span></div>` : ""}
           <div class="order-success__total">
-            <span>Total</span><span>${formatRp(order.total)}</span>
+            <span>Total${order.deliveryMethod === "luar" ? " <small>belum termasuk ongkir</small>" : ""}</span><span>${formatRp(order.total)}</span>
           </div>
         </div>
         <p class="order-success__meta">
@@ -266,6 +282,13 @@ const Components = (() => {
         </p>
         ${bankInfo ? `<div class="order-success__bank"><strong>Info pembayaran:</strong><br/>${esc(bankInfo)}</div>` : ""}
         <p class="order-success__note">${waNote}</p>
+        ${
+          order.location === "wa"
+            ? `<p class="order-success__location"><strong>Jangan lupa kirim lokasi.</strong>
+          Di chat WhatsApp toko, tekan ikon 📎 (iPhone: ＋), pilih <strong>Lokasi</strong>,
+          lalu <strong>Kirim lokasi Anda saat ini</strong>.</p>`
+            : ""
+        }
         <a class="btn-primary btn-primary--green" style="margin-top:16px;width:100%;display:block;text-align:center"
           href="${esc(waUrl)}" target="_blank" rel="noopener">
           📲 ${waOpened ? "Buka WhatsApp Lagi" : "Buka WhatsApp"}

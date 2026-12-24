@@ -2,6 +2,7 @@ package admin
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/png"
 	"io"
@@ -28,6 +29,7 @@ type env struct {
 	products service.ProductService
 	orders   service.OrderService
 	catalog  service.CatalogService
+	backup   func() error // called before a mass delete
 }
 
 func newEnv(t *testing.T) *env {
@@ -52,8 +54,9 @@ func newEnv(t *testing.T) *env {
 		catalog:  cat,
 		orders:   service.NewOrderService(repository.NewOrderRepository(conn), pr, sr),
 	}
+	e.backup = func() error { return nil }
 	mux := http.NewServeMux()
-	New(Config{Auth: auth, Products: e.products, Orders: e.orders, Store: service.NewStoreService(sr, cat), Catalog: cat,
+	New(Config{Backup: func() error { return e.backup() }, Auth: auth, Products: e.products, Orders: e.orders, Store: service.NewStoreService(sr, cat), Catalog: cat,
 		Images: service.NewImageService(filepath.Join(dir, "uploads"), "/uploads")}).Register(mux)
 	e.srv = httptest.NewServer(mux)
 	t.Cleanup(e.srv.Close)
@@ -158,7 +161,7 @@ func TestCreateProductWithPhoto(t *testing.T) {
 	mw := multipart.NewWriter(&body)
 	for k, v := range map[string]string{
 		"csrf": csrf, "name": "Gamis <b>Uji</b>", "price": "150.000", "type": "fashion",
-		"category": "wanita", "brand": "lainnya", "badge": "Baru", "emoji": "👗", "desc": "Tes",
+		"category": "wanita", "brand": "lainnya", "badge": "Baru", "desc": "Tes",
 	} {
 		mw.WriteField(k, v)
 	}
@@ -225,6 +228,50 @@ func TestOrderStatusFlow(t *testing.T) {
 	res := e.post(t, "/admin/orders/1/status", url.Values{"csrf": {csrf}, "status": {"selesai"}})
 	if !strings.Contains(res.Header.Get("Location"), "err=") {
 		t.Error("invalid transition not reported")
+	}
+}
+
+func TestDeleteAllOrders(t *testing.T) {
+	e := newEnv(t)
+	form := url.Values{"confirm": {"HAPUS"}}
+	if res := e.post(t, "/admin/orders/delete-all", form); res.StatusCode != http.StatusUnauthorized {
+		t.Errorf("without session: %d", res.StatusCode)
+	}
+	if res, _ := e.get(t, "/admin/orders.csv"); res.StatusCode == http.StatusOK {
+		t.Error("CSV served without session")
+	}
+	form.Set("csrf", e.login(t))
+	p, _ := e.products.Get(1)
+	if _, err := e.orders.Create(service.CreateOrderRequest{
+		CustomerName: "Siti", CustomerPhone: "081234567890",
+		DeliveryMethod: domain.DeliveryPickup, PaymentMethod: domain.PaymentCOD,
+		Items: []service.OrderItemRequest{{ProductID: 1, VariantID: p.Variants[0].ID, Qty: 1}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if res, body := e.get(t, "/admin/orders.csv"); res.StatusCode != http.StatusOK || !strings.Contains(body, "Siti;0812-3456-7890") {
+		t.Errorf("csv: %d %s", res.StatusCode, body)
+	}
+	left := func() int {
+		list, _ := e.orders.Export(domain.OrderFilter{})
+		return len(list)
+	}
+
+	form.Set("confirm", "ya")
+	e.post(t, "/admin/orders/delete-all", form)
+	if left() != 1 {
+		t.Fatal("deleted without the confirmation word")
+	}
+	form.Set("confirm", "hapus")
+	e.backup = func() error { return errors.New("disk full") }
+	e.post(t, "/admin/orders/delete-all", form)
+	if left() != 1 {
+		t.Fatal("deleted although the backup failed")
+	}
+	e.backup = func() error { return nil }
+	e.post(t, "/admin/orders/delete-all", form)
+	if left() != 0 {
+		t.Error("orders not deleted")
 	}
 }
 

@@ -147,6 +147,12 @@ Tidak ada endpoint publik untuk membaca pesanan; pesanan hanya terlihat di admin
   saat pesanan dibatalkan.
 - **Status pesanan:** `menunggu → dikonfirmasi → dikirim → selesai`, dan `batal` dari
   menunggu/dikonfirmasi. Transisi diatur di `domain/order.go`.
+- **Chat admin ke pelanggan** disusun di `admin/messages.go` menurut status, cara bayar, dan
+  cara kirim. Jangan pakai emoji di pesan WhatsApp: rusak di WhatsApp Desktop lewat link `wa.me`.
+- **Pengiriman & pembayaran tidak punya nilai bawaan:** pembeli harus memilih, dan server
+  menolak pesanan yang kosong. `orders.location` berisi `""` (alamat tertulis saja), `"wa"`
+  (dikirim lewat chat), atau `"lat,lng"` dari GPS. Pesanan ambil di toko tidak menyimpan lokasi.
+  GPS browser hanya jalan di HTTPS (atau `localhost`).
 - **Brand & kategori** ada di tabel `brands` dan `categories` (migrasi `0002`); produk
   menyimpan slug-nya. Brand diketik bebas di form produk: `CatalogService.ResolveBrand`
   mencocokkan nama atau slug tanpa peduli huruf besar/kecil, dan membuat brand baru bila
@@ -181,6 +187,8 @@ Tidak ada endpoint publik untuk membaca pesanan; pesanan hanya terlihat di admin
   `priceMin` / `priceMax` bernilai `null` berarti tanpa batas.
 - **Wishlist lewat link:** `shop.html?wishlist=3,7,12` menambahkan produk itu ke wishlist
   pengunjung, lalu parameter dihapus dari URL.
+- **Tanda offline:** `_watchConnection()` di `common.js` mengecek `HEAD /healthz` (tidak lewat
+  service worker) dan menampilkan bar di atas halaman bila server tidak menjawab.
 - **Service worker** (`sw.js`): network-first untuk halaman, CSS, JS, dan API;
   cache-first untuk `/uploads/`; `/admin` tidak pernah di-cache.
   **Naikkan `VERSION`** setiap kali daftar `SHELL` berubah.

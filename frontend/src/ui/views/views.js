@@ -350,9 +350,10 @@ const ProductModalView = (() => {
 // ── CartView ──────────────────────────────────────────────────────────────────
 
 const CartView = (() => {
+  // Barang yang dicentang: hanya ini yang dipesan (atau dihapus sekaligus).
   let _selected = new Set();
 
-  function render({ items, count, total }) {
+  function render({ items, count }) {
     _selected = new Set(
       [..._selected].filter((k) => items.some((i) => i.key === k)),
     );
@@ -362,21 +363,40 @@ const CartView = (() => {
     _setBadge("bottom-cart-count", count);
 
     UIUtils.toggleHidden("cart-footer", count === 0);
-    UIUtils.setText("cart-total", UIUtils.formatRp(total));
 
     if (count === 0) {
       UIUtils.setHtml("cart-actions-bar", "");
       UIUtils.setHtml("cart-items-list", Components.cartEmpty());
     } else {
-      UIUtils.setHtml(
-        "cart-actions-bar",
-        Components.cartActions(count, _selected.size),
-      );
+      _renderSelection();
       UIUtils.setHtml(
         "cart-items-list",
         items.map((i) => Components.cartItem(i, _selected.has(i.key))).join(""),
       );
     }
+  }
+
+  /** Barang yang dicentang beserta totalnya, untuk form pesanan. */
+  function getSelection() {
+    const items = CartService.getSnapshot().items.filter((i) => _selected.has(i.key));
+    return { items, total: items.reduce((s, i) => s + i.price * i.qty, 0) };
+  }
+
+  /** Bar "Pilih semua", total, dan tombol pesan mengikuti centang. */
+  function _renderSelection() {
+    const { items, total } = getSelection();
+    const none = items.length === 0;
+    UIUtils.setHtml(
+      "cart-actions-bar",
+      Components.cartActions(CartService.getSnapshot().items.length, items.length),
+    );
+    UIUtils.setText(
+      "cart-total-label",
+      none ? "Belum ada yang dipilih" : `Total ${items.length} produk dipilih`,
+    );
+    UIUtils.setText("cart-total", UIUtils.formatRp(total));
+    // Tombol "Lanjut Pesan" baru muncul setelah ada yang dicentang.
+    UIUtils.toggleHidden("cart-order-btn", none);
   }
 
   function _setBadge(id, count) {
@@ -411,27 +431,20 @@ const CartView = (() => {
     } else {
       _selected.delete(key);
     }
-    const { count } = CartService.getSnapshot();
-    UIUtils.setHtml(
-      "cart-actions-bar",
-      Components.cartActions(count, _selected.size),
-    );
+    _renderSelection();
     document
       .querySelector(`.cart-item[data-key="${CSS.escape(key)}"]`)
       ?.classList.toggle("cart-item--selected", checked);
   }
 
   function toggleSelectAll(checked) {
-    const { items, count } = CartService.getSnapshot();
+    const { items } = CartService.getSnapshot();
     if (checked) {
       items.forEach((i) => _selected.add(i.key));
     } else {
       _selected.clear();
     }
-    UIUtils.setHtml(
-      "cart-actions-bar",
-      Components.cartActions(count, _selected.size),
-    );
+    _renderSelection();
     UIUtils.setHtml(
       "cart-items-list",
       items.map((i) => Components.cartItem(i, _selected.has(i.key))).join(""),
@@ -494,6 +507,7 @@ const CartView = (() => {
     open,
     close,
     isOpen,
+    getSelection,
     toggleSelect,
     toggleSelectAll,
     removeItem,
@@ -508,6 +522,10 @@ const OrderView = (() => {
   const ID = "order-modal";
 
   function open() {
+    if (CartView.getSelection().items.length === 0) {
+      UIUtils.showToast("☑️ Centang dulu produk yang mau dipesan.");
+      return;
+    }
     CartView.close();
     _renderZones();
     refresh();
@@ -543,42 +561,102 @@ const OrderView = (() => {
     return document.querySelector(`input[name="${name}"]:checked`)?.value ?? "";
   }
 
-  /** Data pengiriman & pembayaran yang sedang dipilih. */
+  /** Pilihan pembeli; "" berarti belum memilih (tidak ada pilihan bawaan). */
   function _choices() {
-    const deliveryMethod = _radio("order-delivery") || "ambil";
+    const deliveryMethod = _radio("order-delivery");
     let zoneId = 0;
     let shippingFee = 0;
     if (deliveryMethod === "antar") {
       zoneId = Number(document.getElementById("order-zone")?.value) || 0;
       shippingFee = StoreService.zones().find((z) => z.id === zoneId)?.fee ?? 0;
     }
-    return { deliveryMethod, zoneId, shippingFee, paymentMethod: _radio("order-payment") || "cod" };
+    const shipped = deliveryMethod === "antar" || deliveryMethod === "luar";
+    const locationChoice = shipped ? _radio("order-location") : "";
+    const location =
+      locationChoice === "gps" ? (_geo?.coords ?? "") : locationChoice === "wa" ? "wa" : "";
+    return {
+      deliveryMethod, zoneId, shippingFee, shipped, locationChoice, location,
+      paymentMethod: _radio("order-payment"),
+    };
   }
 
-  /** Dipanggil saat pilihan pengiriman/pembayaran berubah. */
+  /** Dipanggil saat pilihan pengiriman/lokasi/pembayaran berubah. */
   function refresh() {
-    const c = _choices();
-    document.getElementById("order-zone")?.classList.toggle("hidden", c.deliveryMethod !== "antar");
-
-    // COD tidak berlaku untuk luar daerah.
+    // COD tidak berlaku untuk luar daerah. Pilihannya dikosongkan, bukan
+    // diganti diam-diam: pembeli yang menentukan.
+    const outside = _radio("order-delivery") === "luar";
     const cod = document.querySelector('input[name="order-payment"][value="cod"]');
     if (cod) {
-      cod.disabled = c.deliveryMethod === "luar";
-      document.getElementById("choice-cod")?.classList.toggle("choice--disabled", cod.disabled);
-      if (cod.disabled && cod.checked) {
-        document.querySelector('input[name="order-payment"][value="transfer"]').checked = true;
-      }
+      cod.disabled = outside;
+      if (outside) cod.checked = false;
+      document.getElementById("choice-cod")?.classList.toggle("choice--disabled", outside);
+      UIUtils.setText(
+        "order-cod-hint",
+        outside ? "tidak tersedia untuk luar daerah" : "bayar saat barang diterima",
+      );
     }
 
-    const pickup = c.deliveryMethod === "ambil";
+    const c = _choices();
+    UIUtils.toggleHidden("order-zone", c.deliveryMethod !== "antar");
+    UIUtils.toggleHidden("order-shipping-fields", !c.shipped);
+    UIUtils.toggleHidden("order-geo", c.locationChoice !== "gps");
     if (c.deliveryMethod !== "antar") _clearErrors(document.getElementById("order-zone"));
-    if (pickup) _clearErrors(document.getElementById("order-address"));
-    UIUtils.setText("order-address-label", pickup ? "Alamat (opsional)" : "Alamat Pengiriman");
 
-    const { items, total } = CartService.getSnapshot();
+    const { items, total } = CartView.getSelection();
     UIUtils.setHtml(
       "order-summary",
       Components.orderSummary(items, { subtotal: total, ...c }),
+    );
+  }
+
+  // ── Titik lokasi dari GPS HP ──────────────────────────────────────────────
+  // Hanya diminta setelah pembeli memilihnya; browser juga bertanya izin.
+
+  let _geo = null; // { coords: "lat,lng", accuracy } bila sudah didapat
+  let _geoRequest = 0; // jawaban dari permintaan lama diabaikan
+
+  function locate() {
+    _geo = null;
+    const request = ++_geoRequest;
+    refresh();
+    if (!navigator.geolocation || !window.isSecureContext) {
+      _geoFailed("HP atau browser ini tidak bisa membagikan lokasi di sini.");
+      return;
+    }
+    UIUtils.setHtml("order-geo", "⏳ Mencari lokasi… Tekan <strong>Izinkan</strong> bila browser bertanya.");
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (request !== _geoRequest) return;
+        _geo = {
+          coords: `${coords.latitude.toFixed(6)},${coords.longitude.toFixed(6)}`,
+          accuracy: Math.round(coords.accuracy),
+        };
+        const rough = _geo.accuracy > 200;
+        UIUtils.setHtml(
+          "order-geo",
+          `${rough ? "⚠️ Lokasi kurang tepat" : "✅ Lokasi didapat"} (perkiraan ±${_geo.accuracy.toLocaleString("id-ID")} m).
+           <a href="${esc(OrderService.mapsUrl(_geo.coords))}" target="_blank" rel="noopener">Cek di Google Maps</a>
+           <button type="button" onclick="OrderView.locate()">Cari ulang</button>`,
+        );
+        _clearErrors(document.getElementById("order-location-group"));
+      },
+      (err) => {
+        if (request !== _geoRequest) return;
+        _geoFailed(
+          err.code === err.PERMISSION_DENIED
+            ? "Izin lokasi ditolak."
+            : "Lokasi tidak ditemukan. Pastikan GPS menyala.",
+        );
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    );
+  }
+
+  function _geoFailed(reason) {
+    UIUtils.setHtml(
+      "order-geo",
+      `⚠️ ${esc(reason)} <button type="button" onclick="OrderView.locate()">Coba lagi</button>
+       atau pilih kirim lewat chat WhatsApp.`,
     );
   }
 
@@ -612,13 +690,18 @@ const OrderView = (() => {
     input.setAttribute("aria-describedby", msg.id);
     input.insertAdjacentElement("afterend", msg);
     input.scrollIntoView({ block: "center", behavior: "smooth" });
-    input.focus({ preventScroll: true });
+    // Kelompok pilihan tidak bisa difokus: pindah ke pilihan pertamanya.
+    const target = input.matches("fieldset")
+      ? input.querySelector("input:checked, input:not(:disabled)")
+      : input;
+    target?.focus({ preventScroll: true });
   }
 
   // Pesan hilang begitu kolomnya diperbaiki.
   ["input", "change"].forEach((type) =>
     document.addEventListener(type, (e) => {
-      if (e.target.classList?.contains("is-invalid")) _clearErrors(e.target);
+      const invalid = e.target.closest?.(".is-invalid");
+      if (invalid) _clearErrors(invalid);
     }),
   );
 
@@ -633,6 +716,7 @@ const OrderView = (() => {
       note: document.getElementById("order-note")?.value.trim() ?? "",
       ..._choices(),
     };
+    if (!formData.shipped) formData.address = "";
     _clearErrors();
     const { valid, message, field } = OrderService.validate(formData);
     if (!valid) {
@@ -640,9 +724,9 @@ const OrderView = (() => {
       return;
     }
 
-    const { items } = CartService.getSnapshot();
+    const { items } = CartView.getSelection();
     if (items.length === 0) {
-      UIUtils.showToast("⚠️ Keranjang masih kosong.");
+      UIUtils.showToast("⚠️ Belum ada produk yang dipilih.");
       return;
     }
     const order = createOrder(items, formData);
@@ -667,7 +751,8 @@ const OrderView = (() => {
     }
 
     if (result.success) {
-      CartService.clear();
+      // Yang tidak dicentang tetap di keranjang.
+      CartService.removeSelected(items.map((i) => i.key));
       close();
       ["order-name", "order-wa", "order-address", "order-note"].forEach(
         (id) => {
@@ -675,17 +760,25 @@ const OrderView = (() => {
           if (el) el.value = "";
         },
       );
+      // Pesanan berikutnya mulai kosong lagi, termasuk lokasi.
+      document
+        .querySelectorAll("#order-modal input[type=radio]")
+        .forEach((r) => (r.checked = false));
+      _geo = null;
       SuccessView.open(result.order, result.waUrl, result.waOpened);
     } else {
       UIUtils.showToast(`❌ Gagal mengirim pesanan: ${result.message}`);
       // Stok di server bisa berubah: muat ulang agar keranjang ikut menyesuaikan.
       ProductService.init()
-        .then(() => CartService.syncWithProducts())
+        .then(() => {
+          CartService.syncWithProducts();
+          refresh();
+        })
         .catch(() => {});
     }
   }
 
-  return Object.freeze({ open, close, isOpen, refresh, submit });
+  return Object.freeze({ open, close, isOpen, refresh, locate, submit });
 })();
 
 // ── SuccessView ───────────────────────────────────────────────────────────────
@@ -735,7 +828,7 @@ const WishlistView = (() => {
       (p) => `• ${p.name} — ${formatRp(p.price)}${p.stock === 0 ? " (stok habis)" : ""}`,
     );
     const text =
-      `❤️ Wishlist ${store}\n${lines.join("\n")}\n\n` +
+      `*Wishlist ${store}*\n${lines.join("\n")}\n\n` +
       `Buka lagi daftar ini: ${WishlistService.shareUrl()}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   }

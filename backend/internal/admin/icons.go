@@ -30,6 +30,8 @@ var iconPaths = map[string]string{
 	"chat":     `<path d="M4 4h16v12H10l-5 4v-4H4z"/>`,
 	"truck":    `<path d="M2 6h12v11H2zM14 10h4l4 4v3h-8"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>`,
 	"layers":   `<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>`,
+	"download": `<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>`,
+	"eye":      `<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>`,
 	"search":   `<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>`,
 	"alert":    `<path d="M12 3.5L22 20H2zM12 10v4M12 17h.01"/>`,
 	"bell":     `<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>`,

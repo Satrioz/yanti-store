@@ -26,16 +26,10 @@
         <span>Nama produk</span>
         <input name="name" value="{{$p.Name}}" required maxlength="120" />
       </label>
-      <div class="row">
-        <label class="field">
-          <span>Harga (Rp)</span>
-          <input name="price" value="{{if $p.Price}}{{$p.Price}}{{end}}" inputmode="numeric" required placeholder="150000" />
-        </label>
-        <label class="field field--sm">
-          <span>Emoji</span>
-          <input name="emoji" value="{{$p.Emoji}}" maxlength="8" />
-        </label>
-      </div>
+      <label class="field">
+        <span>Harga (Rp)</span>
+        <input name="price" value="{{if $p.Price}}{{$p.Price}}{{end}}" inputmode="numeric" required placeholder="150000" />
+      </label>
       <div class="row">
         <label class="field">
           <span>Jenis</span>
@@ -46,7 +40,7 @@
           <select name="category" id="category-select">
             {{range $f.Types}}{{$t := .Value}}
             <optgroup label="{{.Label}}" data-type="{{$t}}">
-              {{range $f.Cats}}{{if eq .Type $t}}<option value="{{.Slug}}" {{if eq .Slug $p.Category}}selected{{end}}>{{.Emoji}} {{.Name}}</option>{{end}}{{end}}
+              {{range $f.Cats}}{{if eq .Type $t}}<option value="{{.Slug}}" data-emoji="{{.Emoji}}" {{if eq .Slug $p.Category}}selected{{end}}>{{.Emoji}} {{.Name}}</option>{{end}}{{end}}
             </optgroup>
             {{end}}
           </select>
@@ -91,9 +85,10 @@
             <span id="photo-name">{{if $p.Image}}Pilih foto baru{{else}}Pilih foto{{end}}</span>
           </label>
         </div>
+        {{if not $p.Image}}<p class="small">Selama belum ada foto, toko menampilkan gambar kecil sesuai kategori.</p>{{end}}
         <p class="muted small">Foto otomatis diperkecil & dikompres supaya cepat dibuka di HP. Data lokasi (GPS) di foto ikut dihapus.</p>
         {{if $p.Image}}
-        <label class="check"><input type="checkbox" name="remove_photo" value="1" /> Hapus foto (kembali pakai emoji)</label>
+        <label class="check"><input type="checkbox" name="remove_photo" value="1" /> Hapus foto (diganti gambar kecil sesuai kategori)</label>
         {{end}}
       </div>
     </section>

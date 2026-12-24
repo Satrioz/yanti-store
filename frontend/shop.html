@@ -13,6 +13,9 @@
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
   </head>
   <body>
+    <!-- Diisi oleh _watchConnection() saat server tidak bisa dihubungi -->
+    <div id="offline-bar" class="offline-bar hidden" role="status"></div>
+
     <!-- NAVBAR -->
     <nav class="navbar">
       <div class="navbar__inner">
@@ -222,11 +225,12 @@
       <div class="cart-sidebar__body" id="cart-items-list"></div>
       <div class="cart-sidebar__footer hidden" id="cart-footer">
         <div class="cart-total-row">
-          <span class="cart-total-label">Total Belanja</span>
+          <span class="cart-total-label" id="cart-total-label">Total</span>
           <span class="cart-total-value" id="cart-total">Rp 0</span>
         </div>
         <button
           class="btn-primary btn-primary--full"
+          id="cart-order-btn"
           onclick="OrderView.open()"
         >
           Lanjut Pesan ➜
@@ -246,7 +250,6 @@
         <p class="modal-box__sub">
           Isi data untuk konfirmasi pesanan via WhatsApp
         </p>
-        <div class="order-summary" id="order-summary"></div>
         <div class="form-group">
           <label class="form-label" for="order-name">Nama Lengkap</label>
           <input
@@ -270,51 +273,72 @@
             autocomplete="tel"
           />
         </div>
-        <fieldset class="form-group choice-group">
-          <legend class="form-label">Pengiriman</legend>
+        <fieldset class="form-group choice-group" id="order-delivery-group">
+          <legend class="form-label">Pengiriman <small>pilih salah satu</small></legend>
           <label class="choice">
-            <input type="radio" name="order-delivery" value="ambil" checked
+            <input type="radio" name="order-delivery" value="ambil" autocomplete="off"
               onchange="OrderView.refresh()" />
-            <span>🏪 Ambil di toko <small>Gratis</small></span>
+            <span>🏪 Ambil di toko <small>tanpa ongkir</small></span>
           </label>
           <label class="choice" id="choice-antar">
-            <input type="radio" name="order-delivery" value="antar"
+            <input type="radio" name="order-delivery" value="antar" autocomplete="off"
               onchange="OrderView.refresh()" />
-            <span>🛵 Diantar ke rumah <small>sekitar toko</small></span>
+            <span>🛵 Diantar ke rumah <small id="order-antar-hint">ongkir sesuai daerah</small></span>
           </label>
-          <select class="form-input hidden" id="order-zone" aria-label="Pilih zona pengiriman"
+          <select class="form-input hidden" id="order-zone" aria-label="Pilih daerah pengiriman"
             onchange="OrderView.refresh()"></select>
           <label class="choice">
-            <input type="radio" name="order-delivery" value="luar"
+            <input type="radio" name="order-delivery" value="luar" autocomplete="off"
               onchange="OrderView.refresh()" />
-            <span>📦 Luar daerah <small>ongkir dikonfirmasi via WA</small></span>
+            <span>📦 Luar daerah <small>ongkir dikabari penjual lewat WhatsApp</small></span>
           </label>
         </fieldset>
-        <fieldset class="form-group choice-group">
-          <legend class="form-label">Pembayaran</legend>
+        <!-- Alamat & titik lokasi: hanya bila pesanan dikirim -->
+        <div class="hidden" id="order-shipping-fields">
+          <div class="form-group">
+            <label class="form-label" for="order-address">Alamat pengiriman</label>
+            <textarea
+              class="form-input"
+              id="order-address"
+              rows="3"
+              maxlength="500"
+              autocomplete="street-address"
+              placeholder="Jalan, RT/RW, desa, kecamatan, patokan"
+            ></textarea>
+          </div>
+          <fieldset class="form-group choice-group" id="order-location-group">
+            <legend class="form-label">Mau kirim titik lokasi (Google Maps)? <small>supaya kurir tidak nyasar</small></legend>
+            <label class="choice">
+              <input type="radio" name="order-location" value="gps" autocomplete="off"
+                onchange="OrderView.locate()" />
+              <span>📍 Ya, pakai lokasi saya sekarang <small>pilih ini kalau sedang di alamat tujuan</small></span>
+            </label>
+            <div class="geo-status hidden" id="order-geo" role="status"></div>
+            <label class="choice">
+              <input type="radio" name="order-location" value="wa" autocomplete="off"
+                onchange="OrderView.refresh()" />
+              <span>💬 Ya, nanti saya kirim lewat chat WhatsApp</span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="order-location" value="tulis" autocomplete="off"
+                onchange="OrderView.refresh()" />
+              <span>✍️ Tidak, cukup alamat tertulis</span>
+            </label>
+          </fieldset>
+        </div>
+        <fieldset class="form-group choice-group" id="order-payment-group">
+          <legend class="form-label">Pembayaran <small>pilih salah satu</small></legend>
           <label class="choice" id="choice-cod">
-            <input type="radio" name="order-payment" value="cod" checked
+            <input type="radio" name="order-payment" value="cod" autocomplete="off"
               onchange="OrderView.refresh()" />
-            <span>💵 Bayar di tempat (COD)</span>
+            <span>💵 Bayar di tempat (COD) <small id="order-cod-hint">bayar saat barang diterima</small></span>
           </label>
           <label class="choice">
-            <input type="radio" name="order-payment" value="transfer"
+            <input type="radio" name="order-payment" value="transfer" autocomplete="off"
               onchange="OrderView.refresh()" />
-            <span>🏦 Transfer / QRIS <small>info rekening dikirim setelah pesan</small></span>
+            <span>🏦 Transfer / QRIS <small>cara bayar diberi tahu setelah pesan</small></span>
           </label>
         </fieldset>
-        <div class="form-group" id="order-address-group">
-          <label class="form-label" for="order-address" id="order-address-label"
-            >Alamat Pengiriman</label
-          >
-          <textarea
-            class="form-input"
-            id="order-address"
-            rows="3"
-            autocomplete="street-address"
-            placeholder="Jl. Contoh No.1, Kecamatan, Kota"
-          ></textarea>
-        </div>
         <div class="form-group">
           <label class="form-label" for="order-note">Catatan (opsional)</label>
           <textarea
@@ -324,6 +348,8 @@
             placeholder="Permintaan khusus..."
           ></textarea>
         </div>
+        <!-- Ringkasan di akhir: ongkir sudah sesuai pilihan di atas -->
+        <div class="order-summary" id="order-summary" aria-live="polite"></div>
         <div class="modal-actions">
           <button
             class="btn-primary btn-primary--green btn-primary--full"

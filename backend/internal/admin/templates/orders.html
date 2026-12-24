@@ -1,14 +1,48 @@
 {{define "content"}}
-<h1 class="page-title">Pesanan</h1>
+<div class="page-head">
+  <h1 class="page-title">Pesanan</h1>
+  {{if .Data.Orders}}<a class="btn btn--ghost" href="{{.Data.CSVURL}}" download>{{icon "download"}}Unduh CSV</a>{{end}}
+</div>
+
+{{$f := .Data.Filter}}
+<form method="get" action="/admin/orders" class="order-filter" data-autosubmit role="search">
+  {{if $f.Status}}<input type="hidden" name="status" value="{{$f.Status}}" />{{end}}
+  <div class="search">
+    {{icon "search"}}
+    <input type="search" name="q" value="{{$f.Query}}" maxlength="100" placeholder="Nama, nomor WA, no. pesanan, produk" aria-label="Cari pesanan" />
+  </div>
+  <select name="waktu" aria-label="Waktu pesan">
+    <option value="">Semua waktu</option>
+    {{range .Data.Periods}}<option value="{{.Value}}"{{if eq .Value $.Data.Period}} selected{{end}}>{{.Label}}</option>{{end}}
+    {{if .Data.Months}}<optgroup label="Per bulan">
+      {{range .Data.Months}}<option value="{{.}}"{{if eq . $.Data.Period}} selected{{end}}>{{monthName .}}</option>{{end}}
+    </optgroup>{{end}}
+  </select>
+  <select name="bayar" aria-label="Cara bayar">
+    <option value="">Pembayaran</option>
+    {{range .Data.Payments}}<option value="{{.Value}}"{{if eq .Value $f.Payment}} selected{{end}}>{{.Label}}</option>{{end}}
+  </select>
+  <select name="kirim" aria-label="Cara kirim">
+    <option value="">Pengiriman</option>
+    {{range .Data.Deliveries}}<option value="{{.Value}}"{{if eq .Value $f.Delivery}} selected{{end}}>{{.Label}}</option>{{end}}
+  </select>
+  <div class="order-filter__actions">
+    <button class="btn btn--primary">Cari</button>
+    {{if or .Data.Filtered $f.Status}}<a class="btn btn--ghost" href="/admin/orders" aria-label="Reset semua filter">Reset</a>{{end}}
+  </div>
+</form>
 
 <nav class="tabs" aria-label="Filter status">
-  <a href="/admin/orders" class="{{if eq .Data.Status ""}}active{{end}}">Semua</a>
-  {{range .Data.Statuses}}
-  <a href="/admin/orders?status={{.Value}}" class="{{if eq $.Data.Status .Value}}active{{end}}">
-    {{.Label}} <span class="count">{{index $.Data.Counts .Value}}</span>
-  </a>
+  {{range .Data.Tabs}}
+  <a href="{{.URL}}" class="{{if .Active}}active{{end}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}} <span class="count">{{.Count}}</span></a>
   {{end}}
 </nav>
+
+{{if .Data.Filtered}}
+<p class="filter-note">{{if .Data.Limited}}200 pesanan terbaru yang cocok{{else}}{{len .Data.Orders}} pesanan cocok{{end}}</p>
+{{else if .Data.Limited}}
+<p class="filter-note">Menampilkan 200 pesanan terbaru. Pakai pencarian untuk pesanan yang lebih lama.</p>
+{{end}}
 
 {{if .Data.Orders}}
 <div class="list">
@@ -21,7 +55,7 @@
       </p>
     </div>
     <div class="order-row__side">
-      <span class="status status--{{.Status}}">{{statusLabel .Status}}</span>
+      <span class="status status--{{.Status}}">{{orderStatus .}}</span>
       <strong>{{rupiah .Total}}</strong>
     </div>
     {{icon "next"}}
@@ -29,6 +63,6 @@
   {{end}}
 </div>
 {{else}}
-<p class="card empty">Belum ada pesanan{{if .Data.Status}} dengan status ini{{end}}.</p>
+<p class="card empty">{{if .Data.Filtered}}Tidak ada pesanan yang cocok{{if $f.Status}} dengan status ini{{end}}.{{else}}Belum ada pesanan{{if $f.Status}} dengan status ini{{end}}.{{end}}</p>
 {{end}}
 {{end}}

@@ -18,6 +18,10 @@ const (
 	maxNameLen       = 100
 	maxAddressLen    = 500
 	maxNoteLen       = 500
+	maxReasonLen     = 200
+
+	// MaxOrderList is how many orders the admin list shows at once.
+	MaxOrderList = 200
 
 	// PendingOrderTTL is how long an unconfirmed order holds stock.
 	PendingOrderTTL = 24 * time.Hour
@@ -34,6 +38,7 @@ type CreateOrderRequest struct {
 	Note           string             `json:"note"`
 	DeliveryMethod string             `json:"delivery_method"` // ambil | antar | luar
 	ZoneID         int                `json:"zone_id"`         // required for "antar"
+	Location       string             `json:"location"`        // see domain.Order.Location
 	PaymentMethod  string             `json:"payment_method"`  // cod | transfer
 }
 
@@ -48,8 +53,15 @@ type OrderItemRequest struct {
 type OrderService interface {
 	Create(req CreateOrderRequest) (*domain.Order, error)
 	GetByID(id int) (*domain.Order, error)
-	List(status string) ([]domain.Order, error)
+	// List returns up to MaxOrderList matching orders and the number of
+	// matches per status (whatever f.Status is).
+	List(f domain.OrderFilter) ([]domain.Order, map[string]int, error)
+	// Export returns every matching order, without the list limit.
+	Export(f domain.OrderFilter) ([]domain.Order, error)
+	Months() ([]string, error)
+	DeleteAll(returnStock bool) (int, error)
 	UpdateStatus(id int, to string) error
+	Cancel(id int, reason string) error
 	CancelExpired(now time.Time) (int, error)
 	Stats(now time.Time) (*domain.Stats, error)
 }
@@ -81,6 +93,7 @@ func (s *orderService) Create(req CreateOrderRequest) (*domain.Order, error) {
 		Address:        req.Address,
 		Note:           req.Note,
 		DeliveryMethod: req.DeliveryMethod,
+		Location:       req.Location,
 		PaymentMethod:  req.PaymentMethod,
 	}
 
@@ -153,11 +166,24 @@ func (s *orderService) GetByID(id int) (*domain.Order, error) {
 	return s.orders.FindByID(id)
 }
 
-func (s *orderService) List(status string) ([]domain.Order, error) {
-	if status != "" && !domain.ValidOption(domain.OrderStatuses, status) {
-		status = ""
+func (s *orderService) List(f domain.OrderFilter) ([]domain.Order, map[string]int, error) {
+	f.Query = strings.TrimSpace(f.Query)
+	counts, err := s.orders.CountByStatus(f)
+	if err != nil {
+		return nil, nil, err
 	}
-	return s.orders.List(status, 200)
+	orders, err := s.orders.List(f, MaxOrderList)
+	return orders, counts, err
+}
+
+func (s *orderService) Export(f domain.OrderFilter) ([]domain.Order, error) {
+	return s.orders.List(f, -1)
+}
+
+func (s *orderService) Months() ([]string, error) { return s.orders.Months() }
+
+func (s *orderService) DeleteAll(returnStock bool) (int, error) {
+	return s.orders.DeleteAll(returnStock)
 }
 
 func (s *orderService) UpdateStatus(id int, to string) error {
@@ -165,6 +191,18 @@ func (s *orderService) UpdateStatus(id int, to string) error {
 		return invalid("status tidak dikenal")
 	}
 	return s.orders.UpdateStatus(id, to)
+}
+
+// Cancel cancels an order. The reason is required: the customer is told why.
+func (s *orderService) Cancel(id int, reason string) error {
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return invalid("alasan pembatalan wajib diisi")
+	}
+	if utf8.RuneCountInString(reason) > maxReasonLen {
+		return invalid("alasan pembatalan maksimal %d karakter", maxReasonLen)
+	}
+	return s.orders.Cancel(id, reason)
 }
 
 func (s *orderService) CancelExpired(now time.Time) (int, error) {
@@ -180,11 +218,9 @@ func normalize(req CreateOrderRequest) CreateOrderRequest {
 	req.CustomerPhone = strings.TrimSpace(req.CustomerPhone)
 	req.Address = strings.TrimSpace(req.Address)
 	req.Note = strings.TrimSpace(req.Note)
-	if req.DeliveryMethod == "" {
-		req.DeliveryMethod = domain.DeliveryPickup
-	}
-	if req.PaymentMethod == "" {
-		req.PaymentMethod = domain.PaymentCOD
+	req.Location = strings.TrimSpace(req.Location)
+	if req.DeliveryMethod == domain.DeliveryPickup {
+		req.Location = "" // nothing to deliver: don't keep where someone lives
 	}
 	return req
 }
@@ -200,6 +236,13 @@ func validateRequest(req CreateOrderRequest) error {
 		return invalid("nomor WhatsApp wajib diisi")
 	case !phonePattern.MatchString(req.CustomerPhone):
 		return invalid("nomor WhatsApp harus 8–15 digit angka")
+	// No defaults: the customer decides, so nobody assumes shipping is free.
+	case req.DeliveryMethod == "":
+		return invalid("pilih cara pengiriman")
+	case req.PaymentMethod == "":
+		return invalid("pilih cara pembayaran")
+	case !domain.ValidLocation(req.Location):
+		return invalid("titik lokasi tidak valid")
 	case req.DeliveryMethod != domain.DeliveryPickup && req.Address == "":
 		return invalid("alamat wajib diisi")
 	case utf8.RuneCountInString(req.Address) > maxAddressLen:

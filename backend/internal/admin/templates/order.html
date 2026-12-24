@@ -8,7 +8,7 @@
 </div>
 <div class="page-head">
   <h1 class="page-title">Pesanan #{{$o.ID}}</h1>
-  <span class="status status--{{$o.Status}} status--lg">{{statusLabel $o.Status}}</span>
+  <span class="status status--{{$o.Status}} status--lg">{{orderStatus $o}}</span>
 </div>
 
 <div class="grid-2">
@@ -19,37 +19,77 @@
       <dt>WhatsApp</dt><dd>{{$o.CustomerPhone}}</dd>
       <dt>Pengiriman</dt><dd>{{deliveryLabel $o.DeliveryMethod}}{{if $o.ZoneName}} — {{$o.ZoneName}}{{end}}</dd>
       {{if $o.Address}}<dt>Alamat</dt><dd class="pre">{{$o.Address}}</dd>{{end}}
+      {{if $o.MapsURL}}<dt>Lokasi</dt><dd><a href="{{$o.MapsURL}}" target="_blank" rel="noopener">Buka di Google Maps</a></dd>
+      {{else if eq $o.Location "wa"}}<dt>Lokasi</dt><dd>Dikirim pembeli lewat chat WhatsApp</dd>{{end}}
       <dt>Pembayaran</dt><dd>{{paymentLabel $o.PaymentMethod}}</dd>
       {{if $o.Note}}<dt>Catatan</dt><dd class="pre">{{$o.Note}}</dd>{{end}}
+      {{if $o.CancelReason}}<dt>Alasan batal</dt><dd class="pre">{{$o.CancelReason}}</dd>{{end}}
       <dt>Dipesan</dt><dd>{{datetime $o.CreatedAt}}</dd>
     </dl>
-    <a class="btn btn--wa btn--block" href="{{waChat $o.CustomerPhone .Data.Greeting}}" target="_blank" rel="noopener">
-      {{icon "chat"}}Chat pelanggan di WhatsApp
-    </a>
   </section>
 
   <section class="card">
-    <h2 class="card__title">Ubah status</h2>
     {{$next := nextStatuses $o.Status}}
+    {{$pay := and (eq $o.Status "menunggu") (eq $o.PaymentMethod "transfer")}}
+    <h2 class="card__title">{{if $next}}Langkah berikutnya{{else}}Kabari pelanggan{{end}}</h2>
+    {{if .Data.NoBankInfo}}
+    <p class="alert alert--warn small"><span>Nomor rekening / QRIS belum diisi, jadi tidak ikut di tagihan.
+      <a href="/admin/settings">Isi di Pengaturan</a></span></p>
+    {{end}}
+    {{if $next}}<h3 class="step">1. Chat pelanggan</h3>{{end}}
+    <a class="btn btn--wa btn--block" href="{{waChat $o.CustomerPhone .Data.Chat.Text}}" target="_blank" rel="noopener">
+      {{icon "chat"}}{{.Data.Chat.Label}}
+    </a>
+    <details class="reveal">
+      <summary class="btn btn--ghost btn--block">{{icon "eye"}}<span class="reveal__closed">Lihat isi pesan</span><span class="reveal__open">Tutup isi pesan</span>{{icon "down"}}</summary>
+      <div class="chat-preview"><p class="pre">{{waPreview .Data.Chat.Text}}</p></div>
+    </details>
     {{if $next}}
+      <h3 class="step">2. {{if $pay}}Setelah uang masuk{{else if eq $o.Status "menunggu"}}Setelah pelanggan setuju{{else if eq $o.Status "dikonfirmasi"}}Setelah barang siap{{else}}Setelah barang diterima{{end}}</h3>
+      {{if $pay}}<p class="small">Cek dulu di rekening atau QRIS Anda, jangan hanya dari foto bukti transfer.</p>{{end}}
       {{if eq $o.Status "menunggu"}}
       <p class="muted small">Stok sedang ditahan untuk pesanan ini. Jika tidak dikonfirmasi,
         pesanan batal otomatis pada <strong>{{expiresAt $o.CreatedAt}} WIB</strong>.</p>
       {{end}}
-      <div class="actions">
-      {{range $next}}
+      <div class="actions actions--stack">
+      {{range $next}}{{if ne . "batal"}}
         <form method="post" action="/admin/orders/{{$o.ID}}/status"
-          {{if eq . "batal"}}data-confirm="Batalkan pesanan #{{$o.ID}}? Stok akan dikembalikan." data-confirm-ok="Batalkan pesanan"{{end}}>
+          {{if $pay}}data-confirm="{{if eq $o.DeliveryMethod "luar"}}Pembayaran pesanan #{{$o.ID}} (barang {{rupiah $o.Total}} + ongkir){{else}}Uang {{rupiah $o.Total}} untuk pesanan #{{$o.ID}}{{end}} sudah benar-benar masuk?" data-confirm-ok="Ya, sudah masuk"{{end}}>
           <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
           <input type="hidden" name="status" value="{{.}}" />
-          <button class="btn {{if eq . "batal"}}btn--danger{{else}}btn--primary{{end}}">
-            {{if eq . "dikonfirmasi"}}{{icon "check"}}Konfirmasi pesanan{{else if eq . "dikirim"}}{{icon "truck"}}Tandai dikirim / siap diambil{{else if eq . "selesai"}}{{icon "check"}}Tandai selesai{{else}}{{icon "close"}}Batalkan{{end}}
+          <button class="btn btn--primary btn--block">
+            {{if eq . "dikonfirmasi"}}{{icon "check"}}{{if $pay}}Pembayaran diterima{{else}}Konfirmasi pesanan{{end}}{{else if eq . "dikirim"}}{{icon "truck"}}Tandai dikirim / siap diambil{{else}}{{icon "check"}}Tandai selesai{{end}}
           </button>
         </form>
-      {{end}}
+      {{end}}{{end}}
       </div>
+      {{range $next}}{{if eq . "batal"}}
+      <details class="reveal">
+        <summary class="btn btn--danger btn--block">{{icon "close"}}<span class="reveal__closed">Batalkan pesanan ini</span><span class="reveal__open">Tidak jadi batal</span>{{icon "down"}}</summary>
+        <form class="cancel" method="post" action="/admin/orders/{{$o.ID}}/status">
+          <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
+          <input type="hidden" name="status" value="batal" />
+          <label class="field">
+            <span>Kenapa dibatalkan? (ikut ditulis di chat pelanggan)</span>
+            <input name="reason" id="cancel-reason" required maxlength="200" autocomplete="off" placeholder="Pilih di bawah atau tulis sendiri" />
+          </label>
+          <div class="chips">
+            <button type="button" class="chip" data-fill="#cancel-reason" data-value="stok barang ternyata habis">Stok habis</button>
+            <button type="button" class="chip" data-fill="#cancel-reason" data-value="barang rusak / cacat">Barang rusak</button>
+            <button type="button" class="chip" data-fill="#cancel-reason" data-value="permintaan pelanggan">Permintaan pelanggan</button>
+            {{if $pay}}<button type="button" class="chip" data-fill="#cancel-reason" data-value="pembayaran belum kami terima">Belum bayar</button>{{end}}
+            {{if ne $o.DeliveryMethod "ambil"}}<button type="button" class="chip" data-fill="#cancel-reason" data-value="alamat di luar jangkauan pengiriman">Alamat tidak terjangkau</button>{{end}}
+          </div>
+          {{if and (eq $o.Status "dikonfirmasi") (eq $o.PaymentMethod "transfer")}}
+          <p class="small">Pelanggan sudah membayar. Bicarakan pengembalian uangnya di chat.</p>
+          {{end}}
+          <p class="muted small">Stok barang dikembalikan. Pembatalan tidak bisa diurungkan.</p>
+          <button class="btn btn--danger-solid btn--block">Ya, batalkan pesanan</button>
+        </form>
+      </details>
+      {{end}}{{end}}
     {{else}}
-      <p class="muted">Pesanan sudah {{statusLabel $o.Status | printf "%s"}}. Status tidak bisa diubah lagi.</p>
+      <p class="muted small">Pesanan sudah {{statusLabel $o.Status | printf "%s"}}. Status tidak bisa diubah lagi.</p>
     {{end}}
   </section>
 </div>

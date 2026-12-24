@@ -65,12 +65,16 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (req.mode === "navigate") {
-    // /produk/12 offline → tampilkan halaman toko, JS membuka produknya.
-    const fallback = url.pathname.startsWith("/produk/")
-      ? "/shop.html"
-      : url.pathname === "/"
-        ? "/index.html"
-        : url.pathname;
+    // /produk/12 offline → shop.html?produk=12. Harus dialihkan, karena alamat
+    // CSS dan JS di shop.html relatif terhadap "/".
+    const product = url.pathname.match(/^\/produk\/(\d+)/)?.[1];
+    if (product) {
+      event.respondWith(
+        fetch(req).catch(() => Response.redirect(`/shop.html?produk=${product}`)),
+      );
+      return;
+    }
+    const fallback = url.pathname === "/" ? "/index.html" : url.pathname;
     event.respondWith(networkFirst(req, fallback));
     return;
   }
@@ -87,9 +91,18 @@ async function networkFirst(req, fallbackPath) {
     const hit =
       (await cache.match(req, { ignoreSearch: true })) ||
       (fallbackPath && (await cache.match(fallbackPath)));
-    if (hit) return hit;
+    if (hit) return unredirected(hit);
     throw err;
   }
+}
+
+/**
+ * Server mengalihkan /index.html ke "/", dan browser menolak salinan hasil
+ * pengalihan untuk membuka halaman. Buat ulang jawabannya tanpa tanda itu.
+ */
+function unredirected(res) {
+  if (!res.redirected) return res;
+  return new Response(res.body, { status: res.status, headers: res.headers });
 }
 
 async function cacheFirst(req) {

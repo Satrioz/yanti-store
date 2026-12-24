@@ -1,6 +1,12 @@
 package domain
 
-import "time"
+import (
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
 
 // Order statuses.
 const (
@@ -26,6 +32,12 @@ var nextStatuses = map[string][]string{
 	StatusConfirmed: {StatusShipped, StatusCancelled},
 	StatusShipped:   {StatusDone},
 }
+
+// RevenueStatuses are the statuses whose orders count as sales.
+var RevenueStatuses = []string{StatusConfirmed, StatusShipped, StatusDone}
+
+// CountsAsRevenue reports whether orders in this status count as sales.
+func CountsAsRevenue(status string) bool { return slices.Contains(RevenueStatuses, status) }
 
 // CanTransition reports whether an order may move from one status to another.
 func CanTransition(from, to string) bool {
@@ -83,6 +95,33 @@ func PaymentLabel(m string) string {
 	return m
 }
 
+// LocationViaWA means the customer will share their location in the chat.
+const LocationViaWA = "wa"
+
+var coordPattern = regexp.MustCompile(`^-?\d{1,3}(\.\d{1,8})?,-?\d{1,3}(\.\d{1,8})?$`)
+
+// ValidLocation reports whether s is an accepted Order.Location value.
+func ValidLocation(s string) bool {
+	if s == "" || s == LocationViaWA {
+		return true
+	}
+	if !coordPattern.MatchString(s) {
+		return false
+	}
+	latText, lngText, _ := strings.Cut(s, ",")
+	lat, _ := strconv.ParseFloat(latText, 64)
+	lng, _ := strconv.ParseFloat(lngText, 64)
+	return lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
+}
+
+// MapsURL links to the customer's location, or is "" without coordinates.
+func (o Order) MapsURL() string {
+	if o.Location == "" || o.Location == LocationViaWA {
+		return ""
+	}
+	return "https://www.google.com/maps?q=" + o.Location
+}
+
 // Order represents a customer order.
 type Order struct {
 	ID             int         `json:"id"`
@@ -96,8 +135,10 @@ type Order struct {
 	Note           string      `json:"note"`
 	DeliveryMethod string      `json:"delivery_method"`
 	ZoneName       string      `json:"zone_name"`
+	Location       string      `json:"location"` // "", LocationViaWA, or "lat,lng"
 	PaymentMethod  string      `json:"payment_method"`
 	Status         string      `json:"status"`
+	CancelReason   string      `json:"-"` // why it was cancelled; admin only
 	CreatedAt      time.Time   `json:"created_at"`
 	UpdatedAt      time.Time   `json:"updated_at"`
 }
@@ -114,6 +155,16 @@ type OrderItem struct {
 	Size      string `json:"size"`
 	Qty       int    `json:"qty"`
 	Subtotal  int    `json:"subtotal"`
+}
+
+// OrderFilter narrows the admin order list. Zero values mean "any".
+type OrderFilter struct {
+	Status   string
+	Query    string    // customer name, WhatsApp number, order number, or product name
+	Since    time.Time // inclusive
+	Until    time.Time // exclusive
+	Payment  string
+	Delivery string
 }
 
 // ShippingZone is a nearby delivery area with a fixed fee.

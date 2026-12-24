@@ -22,21 +22,22 @@ instal aplikasi, dan bisa bayar di tempat (COD).
 
 1. **Buka toko** di browser HP.
 2. **Pilih produk**, lalu pilih warna dan ukuran. Stok tiap varian langsung terlihat.
-3. **Masukkan ke keranjang**, lalu tekan **Lanjut Pesan**.
-4. **Isi nama & nomor WhatsApp**, pilih cara terima barang dan cara bayar.
+3. **Masukkan ke keranjang**, centang yang mau dipesan, lalu tekan **Lanjut Pesan**.
+4. **Isi nama & nomor WhatsApp**, pilih cara terima barang dan cara bayar. Bila dikirim,
+   titik lokasi Google Maps bisa ikut disertakan supaya kurir tidak nyasar.
 5. Tekan **Pesan via WhatsApp**. Pesanan Anda terkirim ke WA toko, dan admin akan
-   membalas untuk konfirmasi.
+   membalas dengan rincian dan cara bayarnya.
 
 | Cara terima barang | Ongkir |
 |---|---|
-| 🏪 Ambil di toko | Gratis |
+| 🏪 Ambil di toko | Tidak ada |
 | 🛵 Diantar ke rumah (sekitar toko) | Sesuai zona, tampil sebelum pesan |
 | 📦 Luar daerah | Dikonfirmasi lewat WA |
 
 | Cara bayar | Keterangan |
 |---|---|
 | 💵 Bayar di tempat (COD) | Untuk ambil di toko & diantar |
-| 🏦 Transfer / QRIS | Info rekening tampil setelah pesan |
+| 🏦 Transfer / QRIS | Info rekening tampil setelah pesan; luar daerah menunggu ongkir dulu |
 
 ---
 
@@ -55,7 +56,11 @@ instal aplikasi, dan bisa bayar di tempat (COD).
 Semua dari HP, lewat panel admin:
 
 - 📊 **Ringkasan**: omzet bulan ini, grafik 6 bulan, produk terlaris, stok yang menipis.
-- 🧾 **Pesanan**: konfirmasi, kirim, selesai, atau batal, dengan tombol chat pelanggan.
+- 🧾 **Pesanan**: kirim rincian dan tagihan ke WhatsApp pelanggan, konfirmasi setelah uang
+  masuk, lalu tandai dikirim dan selesai. Isi chat mengikuti tahap pesanan; bila batal, alasannya ikut ditulis.
+  Cari lewat nama, nomor WA, nomor pesanan, atau produk; saring menurut waktu, bayar, dan kirim.
+- 📁 **Riwayat per bulan**: lihat omzet tiap bulan dan unduh pesanannya sebagai CSV untuk Excel.
+  Pesanan percobaan bisa dihapus semua dari Pengaturan (database dicadangkan dulu).
   Pesanan yang tidak dikonfirmasi dalam 24 jam **batal otomatis** dan stoknya kembali.
 - 👗 **Produk**: tambah dan ubah produk, unggah foto, atur stok tiap warna & ukuran.
 - 🏷️ **Brand & Kategori**: brand baru cukup diketik saat menambah produk. Nama, warna label,
@@ -65,7 +70,8 @@ Semua dari HP, lewat panel admin:
 ## 🔒 Privasi & keamanan
 
 - Pembeli **tidak perlu membuat akun**. Data yang diminta hanya nama, nomor WA, dan alamat
-  (bila diantar), dan hanya bisa dilihat pemilik toko.
+  (bila diantar), dan hanya bisa dilihat pemilik toko. Titik lokasi hanya diambil kalau
+  pembeli memilihnya sendiri.
 - Data lokasi (GPS) di foto produk otomatis dihapus saat diunggah.
 - Panel admin dilindungi password, dan data toko di-backup otomatis setiap hari.
 

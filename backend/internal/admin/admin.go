@@ -44,6 +44,7 @@ type Handler struct {
 	secure     bool // Secure cookie flag (HTTPS)
 	trustProxy bool
 	pages      map[string]*template.Template
+	backup     func() error
 }
 
 // Config holds the admin handler's dependencies.
@@ -54,6 +55,7 @@ type Config struct {
 	Store        service.StoreService
 	Catalog      service.CatalogService
 	Images       *service.ImageService
+	Backup       func() error // copies the database before a mass delete
 	SecureCookie bool
 	TrustProxy   bool
 }
@@ -62,19 +64,21 @@ type Config struct {
 func New(c Config) *Handler {
 	h := &Handler{
 		auth: c.Auth, products: c.Products, orders: c.Orders, store: c.Store, catalog: c.Catalog,
-		images: c.Images, secure: c.SecureCookie, trustProxy: c.TrustProxy,
+		images: c.Images, backup: c.Backup, secure: c.SecureCookie, trustProxy: c.TrustProxy,
 		pages: map[string]*template.Template{},
 	}
 	funcs := template.FuncMap{
 		"rupiah":        domain.FormatRupiah,
 		"statusLabel":   domain.StatusLabel,
+		"orderStatus":   orderStatusLabel,
 		"deliveryLabel": domain.DeliveryLabel,
 		"paymentLabel":  domain.PaymentLabel,
 		"nextStatuses":  domain.NextStatuses,
 		"variantLabel":  func(c, s string) string { return domain.Variant{Color: c, Size: s}.Label() },
 		"datetime":      func(t time.Time) string { return t.In(domain.WIB).Format("02/01/2006 15:04") },
 		"waChat":        waChatLink,
-		"expiresAt":     func(t time.Time) string { return t.Add(service.PendingOrderTTL).In(domain.WIB).Format("02/01 15:04") },
+		"waPreview":     waPreview,
+		"expiresAt":     expiresAt,
 		"pct": func(v, max int) int {
 			if max <= 0 {
 				return 0
@@ -82,6 +86,7 @@ func New(c Config) *Handler {
 			return v * 100 / max
 		},
 		"monthLabel": monthLabel,
+		"monthName":  monthName,
 		"add":        func(a, b int) int { return a + b },
 		"join":       strings.Join,
 		"icon":       icon,
@@ -114,6 +119,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/{$}", h.authed(h.dashboard))
 
 	mux.HandleFunc("GET /admin/orders", h.authed(h.orderList))
+	mux.HandleFunc("GET /admin/orders.csv", h.authed(h.orderCSV))
+	mux.HandleFunc("POST /admin/orders/delete-all", h.authed(h.ordersDeleteAll))
 	mux.HandleFunc("GET /admin/orders/{id}", h.authed(h.orderDetail))
 	mux.HandleFunc("POST /admin/orders/{id}/status", h.authed(h.orderStatus))
 
@@ -227,16 +234,17 @@ type pageData struct {
 }
 
 var flashText = map[string]string{
-	"saved":         "Perubahan disimpan.",
-	"created":       "Produk ditambahkan.",
-	"archived":      "Produk diarsipkan (tidak tampil di toko).",
-	"restored":      "Produk ditampilkan lagi di toko.",
-	"status":        "Status pesanan diperbarui.",
-	"zone":          "Zona pengiriman diperbarui.",
-	"brand":         "Brand diperbarui.",
-	"brand-deleted": "Brand dihapus.",
-	"category":      "Kategori diperbarui.",
-	"password":      "Password diganti. Perangkat lain sudah dikeluarkan.",
+	"saved":          "Perubahan disimpan.",
+	"created":        "Produk ditambahkan.",
+	"archived":       "Produk diarsipkan (tidak tampil di toko).",
+	"restored":       "Produk ditampilkan lagi di toko.",
+	"status":         "Status pesanan diperbarui.",
+	"orders-deleted": "Semua pesanan dihapus. Pesanan berikutnya mulai dari #1.",
+	"zone":           "Zona pengiriman diperbarui.",
+	"brand":          "Brand diperbarui.",
+	"brand-deleted":  "Brand dihapus.",
+	"category":       "Kategori diperbarui.",
+	"password":       "Password diganti. Perangkat lain sudah dikeluarkan.",
 }
 
 func (h *Handler) render(w http.ResponseWriter, r *http.Request, name string, d pageData) {
@@ -314,6 +322,14 @@ func monthLabel(ym string) string {
 		return ym
 	}
 	return monthNames[t.Month()-1]
+}
+
+// monthName is monthLabel with the year: "Des 2026".
+func monthName(ym string) string {
+	if !isMonth(ym) {
+		return ym
+	}
+	return monthLabel(ym) + " " + ym[:4]
 }
 
 // ── Login ─────────────────────────────────────────────────────────────────

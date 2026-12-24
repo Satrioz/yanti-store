@@ -66,7 +66,7 @@ const StoreService = (() => {
       maps.classList.remove("hidden");
     }
     const wa = document.getElementById("store-wa");
-    if (wa) wa.href = waLink("Assalamu'alaikum, saya mau tanya produk 🙏");
+    if (wa) wa.href = waLink("Assalamu'alaikum, saya mau tanya produk");
     const year = document.getElementById("footer-year");
     if (year) year.textContent = new Date().getFullYear();
   }

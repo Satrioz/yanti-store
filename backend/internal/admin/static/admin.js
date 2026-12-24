@@ -12,6 +12,7 @@
       });
       return;
     }
+    if (form.method === "get") return; // a filter: the button must work again after Back
     // Prevent double submits
     var btn = form.querySelector("button:not([type=button])");
     if (btn) setTimeout(function () { btn.disabled = true; }, 0);
@@ -48,6 +49,52 @@
     document.body.appendChild(dlg);
     dlg.showModal();
   }
+
+  // Tabs are links, so choosing one reloads the page. Keep the page and the tab
+  // strip where they were, then slide the chosen tab to the middle.
+  document.querySelectorAll(".tabs").forEach(function (tabs) {
+    var key = "tabs:" + location.pathname;
+    try {
+      var saved = JSON.parse(sessionStorage.getItem(key));
+      sessionStorage.removeItem(key);
+      if (saved) {
+        tabs.scrollLeft = saved.x;
+        window.scrollTo(0, saved.y);
+      }
+    } catch (err) { /* storage blocked: only the sliding below */ }
+    tabs.addEventListener("click", function (e) {
+      if (!e.target.closest("a")) return;
+      try {
+        sessionStorage.setItem(key, JSON.stringify({ x: tabs.scrollLeft, y: window.scrollY }));
+      } catch (err) { /* same */ }
+    });
+    var active = tabs.querySelector(".active");
+    if (!active) return;
+    var a = active.getBoundingClientRect(), t = tabs.getBoundingClientRect();
+    tabs.scrollTo({
+      left: tabs.scrollLeft + a.left - t.left - (t.width - a.width) / 2,
+      behavior: saved && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto",
+    });
+  });
+
+  // Quick answers: <button data-fill="#input" data-value="..."> fills the input.
+  document.querySelectorAll("[data-fill]").forEach(function (b) {
+    var input = document.querySelector(b.getAttribute("data-fill"));
+    var sync = function () { b.setAttribute("aria-pressed", String(input.value === b.getAttribute("data-value"))); };
+    b.addEventListener("click", function () {
+      input.value = b.getAttribute("data-value");
+      input.dispatchEvent(new Event("input"));
+    });
+    input.addEventListener("input", sync);
+    sync();
+  });
+
+  // Filters apply as soon as a choice changes.
+  document.querySelectorAll("form[data-autosubmit]").forEach(function (form) {
+    form.addEventListener("change", function (e) {
+      if (e.target.tagName === "SELECT") form.submit();
+    });
+  });
 
   // Result messages stay in view while scrolling, so they can be closed.
   document.querySelectorAll(".alert--flash").forEach(function (el) {
@@ -185,8 +232,17 @@
         if (firstMatch) firstMatch.selected = true;
       }
     };
-    type.addEventListener("change", syncCategories);
+    // Without a photo, the preview shows the emoji of the chosen category.
+    var syncEmoji = function () {
+      var span = document.querySelector("#photo-preview > span");
+      var o = cat.options[cat.selectedIndex];
+      if (span && o) span.textContent = o.getAttribute("data-emoji") || "🛍️";
+    };
+    type.addEventListener("change", function () { syncCategories(); syncEmoji(); });
+    cat.addEventListener("change", syncEmoji);
     syncCategories();
+    var shown = document.querySelector("#photo-preview > span");
+    if (shown && !shown.textContent.trim()) syncEmoji();
   }
 
   // Brand: kotak isian dengan daftar saran tepat di bawahnya (bukan <datalist>,

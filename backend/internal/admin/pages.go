@@ -2,13 +2,16 @@ package admin
 
 import (
 	"fmt"
+	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Satrioz/yanti-store/internal/domain"
 	"github.com/Satrioz/yanti-store/internal/repository"
+	"github.com/Satrioz/yanti-store/internal/service"
 )
 
 func pathInt(r *http.Request, name string) int {
@@ -25,36 +28,147 @@ func (h *Handler) dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	maxRevenue := 0
+	var sales []domain.MonthRevenue
 	for _, m := range stats.Monthly {
 		maxRevenue = max(maxRevenue, m.Revenue)
+		if m.Orders > 0 {
+			sales = append([]domain.MonthRevenue{m}, sales...) // newest first
+		}
 	}
 	h.render(w, r, "dashboard", pageData{Title: "Ringkasan", Nav: "dashboard", Data: map[string]any{
-		"Stats":      stats,
-		"MaxRevenue": maxRevenue,
-		"Pending":    stats.CountByStatus[domain.StatusPending],
-		"Confirmed":  stats.CountByStatus[domain.StatusConfirmed],
+		"Stats":       stats,
+		"MaxRevenue":  maxRevenue,
+		"SalesMonths": sales,
+		"Pending":     stats.CountByStatus[domain.StatusPending],
+		"Confirmed":   stats.CountByStatus[domain.StatusConfirmed],
 	}})
 }
 
 // ── Orders ────────────────────────────────────────────────────────────────
 
+// Choices of the order filter; "" (any) is added by the template.
+var (
+	orderPeriods = []domain.Option{
+		{Value: "hari", Label: "Hari ini"},
+		{Value: "7", Label: "7 hari terakhir"},
+		{Value: "30", Label: "30 hari terakhir"},
+	}
+	orderPayments = []domain.Option{
+		{Value: domain.PaymentTransfer, Label: "Transfer / QRIS"},
+		{Value: domain.PaymentCOD, Label: "COD"},
+	}
+	orderDeliveries = []domain.Option{
+		{Value: domain.DeliveryPickup, Label: "Ambil di toko"},
+		{Value: domain.DeliveryLocal, Label: "Diantar"},
+		{Value: domain.DeliveryOutside, Label: "Luar daerah"},
+	}
+)
+
+// isMonth reports whether a period is a month like "2026-12".
+func isMonth(period string) bool {
+	_, err := time.Parse("2006-01", period)
+	return err == nil
+}
+
+// periodRange turns an orderPeriods value or a month into a time range, in
+// store time. A zero time means no limit.
+func periodRange(period string, now time.Time) (since, until time.Time) {
+	y, m, d := now.In(domain.WIB).Date()
+	today := time.Date(y, m, d, 0, 0, 0, 0, domain.WIB)
+	switch period {
+	case "hari":
+		return today, until
+	case "7":
+		return today.AddDate(0, 0, -6), until
+	case "30":
+		return today.AddDate(0, 0, -29), until
+	}
+	if month, err := time.ParseInLocation("2006-01", period, domain.WIB); err == nil {
+		return month, month.AddDate(0, 1, 0)
+	}
+	return since, until
+}
+
+// orderFilter reads the filter from the URL. Unknown values are dropped, so a
+// mistyped link shows everything.
+func orderFilter(r *http.Request) (f domain.OrderFilter, period string) {
+	query := r.URL.Query()
+	pick := func(key string, allowed []domain.Option) string {
+		if v := query.Get(key); domain.ValidOption(allowed, v) {
+			return v
+		}
+		return ""
+	}
+	q := []rune(strings.TrimSpace(query.Get("q")))
+	f = domain.OrderFilter{
+		Status:   pick("status", domain.OrderStatuses),
+		Query:    string(q[:min(len(q), 100)]),
+		Payment:  pick("bayar", orderPayments),
+		Delivery: pick("kirim", orderDeliveries),
+	}
+	period = pick("waktu", orderPeriods)
+	if v := query.Get("waktu"); isMonth(v) {
+		period = v
+	}
+	f.Since, f.Until = periodRange(period, time.Now())
+	return f, period
+}
+
+type statusTab struct {
+	Label, URL string
+	Count      int
+	Active     bool
+}
+
 func (h *Handler) orderList(w http.ResponseWriter, r *http.Request) {
-	status := r.URL.Query().Get("status")
-	orders, err := h.orders.List(status)
+	f, period := orderFilter(r)
+	orders, counts, err := h.orders.List(f)
 	if err != nil {
 		h.serverError(w, err)
 		return
 	}
-	stats, err := h.orders.Stats(time.Now())
+
+	months, err := h.orders.Months()
 	if err != nil {
 		h.serverError(w, err)
 		return
 	}
+
+	// Tabs and the download keep the other filters.
+	link := func(path, status string) string {
+		v := url.Values{}
+		for key, val := range map[string]string{
+			"status": status, "q": f.Query, "waktu": period, "bayar": f.Payment, "kirim": f.Delivery,
+		} {
+			if val != "" {
+				v.Set(key, val)
+			}
+		}
+		if len(v) == 0 {
+			return path
+		}
+		return path + "?" + v.Encode()
+	}
+	all := 0
+	tabs := []statusTab{{}}
+	for _, s := range domain.OrderStatuses {
+		all += counts[s.Value]
+		tabs = append(tabs, statusTab{s.Label, link("/admin/orders", s.Value), counts[s.Value], f.Status == s.Value})
+	}
+	tabs[0] = statusTab{"Semua", link("/admin/orders", ""), all, f.Status == ""}
+
 	h.render(w, r, "orders", pageData{Title: "Pesanan", Nav: "orders", Data: map[string]any{
-		"Orders":   orders,
-		"Status":   status,
-		"Statuses": domain.OrderStatuses,
-		"Counts":   stats.CountByStatus,
+		"Orders":     orders,
+		"Tabs":       tabs,
+		"Filter":     f,
+		"Filtered":   f.Query != "" || period != "" || f.Payment != "" || f.Delivery != "",
+		"Period":     period,
+		"Periods":    orderPeriods,
+		"Months":     months,
+		"CSVURL":     link("/admin/orders.csv", f.Status),
+		"Payments":   orderPayments,
+		"Deliveries": orderDeliveries,
+		"Limited":    len(orders) == service.MaxOrderList,
 	}})
 }
 
@@ -73,20 +187,22 @@ func (h *Handler) orderDetail(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, err)
 		return
 	}
-	greeting := fmt.Sprintf("Assalamu'alaikum %s, pesanan #%d di %s sudah kami terima. Total %s.",
-		o.CustomerName, o.ID, info.Name, domain.FormatRupiah(o.Total))
-	if o.PaymentMethod == domain.PaymentTransfer && info.BankInfo != "" {
-		greeting += "\n\nSilakan transfer ke:\n" + info.BankInfo
-	}
 	h.render(w, r, "order", pageData{Title: fmt.Sprintf("Pesanan #%d", o.ID), Nav: "orders", Data: map[string]any{
-		"Order":    o,
-		"Greeting": greeting,
+		"Order": o,
+		"Chat":  orderChat(o, info.StoreSettings),
+		"NoBankInfo": o.Status == domain.StatusPending && o.PaymentMethod == domain.PaymentTransfer &&
+			info.BankInfo == "",
 	}})
 }
 
 func (h *Handler) orderStatus(w http.ResponseWriter, r *http.Request) {
 	id := pathInt(r, "id")
-	err := h.orders.UpdateStatus(id, r.PostFormValue("status"))
+	var err error
+	if status := r.PostFormValue("status"); status == domain.StatusCancelled {
+		err = h.orders.Cancel(id, r.PostFormValue("reason"))
+	} else {
+		err = h.orders.UpdateStatus(id, status)
+	}
 	back(w, r, fmt.Sprintf("/admin/orders/%d", id), err, "status")
 }
 
@@ -185,7 +301,7 @@ func (h *Handler) renderProductForm(w http.ResponseWriter, r *http.Request, p *d
 }
 
 func (h *Handler) productNew(w http.ResponseWriter, r *http.Request) {
-	h.renderProductForm(w, r, &domain.Product{Type: "fashion", Category: "wanita", Brand: "lainnya", Emoji: "👗"}, true, "")
+	h.renderProductForm(w, r, &domain.Product{Type: "fashion", Category: "wanita", Brand: "lainnya"}, true, "")
 }
 
 func (h *Handler) productEdit(w http.ResponseWriter, r *http.Request) {
@@ -213,7 +329,6 @@ func parseProductForm(r *http.Request) (*domain.Product, error) {
 		Category: r.PostFormValue("category"),
 		Brand:    r.PostFormValue("brand"),
 		Badge:    r.PostFormValue("badge"),
-		Emoji:    r.PostFormValue("emoji"),
 		Desc:     r.PostFormValue("desc"),
 		Price:    price,
 	}
@@ -262,6 +377,9 @@ func (h *Handler) productSave(w http.ResponseWriter, r *http.Request) {
 	p.ID = id
 	if existing != nil {
 		p.Image, p.Thumb = existing.Image, existing.Thumb
+		if p.Category == existing.Category {
+			p.Emoji = existing.Emoji // otherwise Save takes the new category's
+		}
 	}
 
 	// Validate the photo before saving anything.
@@ -360,6 +478,25 @@ func (h *Handler) zoneAdd(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) zoneDelete(w http.ResponseWriter, r *http.Request) {
 	back(w, r, "/admin/settings#zona", h.store.DeleteZone(pathInt(r, "id")), "zone")
+}
+
+// ordersDeleteAll clears the order history, e.g. after trying out the shop.
+// A database backup is made first; without one nothing is deleted.
+func (h *Handler) ordersDeleteAll(w http.ResponseWriter, r *http.Request) {
+	const page = "/admin/settings#hapus-pesanan"
+	if strings.ToUpper(strings.TrimSpace(r.PostFormValue("confirm"))) != "HAPUS" {
+		back(w, r, page, domain.NewError(domain.ErrInvalidInput, "ketik HAPUS untuk menghapus semua pesanan"), "")
+		return
+	}
+	if err := h.backup(); err != nil {
+		back(w, r, page, fmt.Errorf("backup before deleting orders: %w", err), "")
+		return
+	}
+	n, err := h.orders.DeleteAll(r.PostFormValue("return_stock") == "1")
+	if err == nil {
+		log.Printf("admin: %d pesanan dihapus", n)
+	}
+	back(w, r, page, err, "orders-deleted")
 }
 
 func (h *Handler) passwordChange(w http.ResponseWriter, r *http.Request) {

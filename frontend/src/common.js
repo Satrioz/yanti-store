@@ -5,6 +5,8 @@
  * @returns {Promise<boolean>} false bila produk gagal dimuat.
  */
 async function bootStore() {
+  _watchConnection();
+
   // Keranjang & wishlist tersimpan di localStorage, jadi badge bisa langsung tampil.
   CartService.subscribe(CartView.render);
   WishlistService.subscribe(WishlistView.render);
@@ -116,6 +118,60 @@ function _initBackToTop() {
 
 function smoothScrollTop() {
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/**
+ * Tanpa server, halaman tetap tampil dari salinan service worker. Beri tahu
+ * pembeli bahwa datanya mungkin lama dan pesanan belum bisa dikirim.
+ *
+ * Permintaan HEAD tidak dilayani service worker, jadi jawabannya pasti dari
+ * server. navigator.onLine saja tidak cukup: itu tetap true saat server mati.
+ */
+function _watchConnection() {
+  const bar = document.getElementById("offline-bar");
+  if (!bar || location.protocol === "file:") return;
+  const RETRY_MS = 15000;
+  let offline = false;
+  let timer = 0;
+
+  async function check() {
+    clearTimeout(timer);
+    const ctrl = new AbortController();
+    const limit = setTimeout(() => ctrl.abort(), AppConfig.API_TIMEOUT_MS);
+    let reachable = false;
+    try {
+      const res = await fetch("/healthz", { method: "HEAD", cache: "no-store", signal: ctrl.signal });
+      reachable = res.status < 500;
+    } catch {
+      /* tidak terhubung */
+    }
+    clearTimeout(limit);
+    show(!reachable);
+    clearTimeout(timer); // pemeriksaan lain mungkin selesai bersamaan
+    if (offline) timer = setTimeout(check, RETRY_MS);
+  }
+
+  function show(isOffline) {
+    if (isOffline === offline) return;
+    offline = isOffline;
+    if (offline) {
+      bar.innerHTML = `<span><strong>Sedang offline.</strong> Menampilkan data terakhir,
+        pesanan belum bisa dikirim.</span>
+        <button type="button" class="offline-bar__retry">Coba lagi</button>`;
+      bar.querySelector("button").addEventListener("click", check);
+      if (window.scrollY > 100) UIUtils.showToast("Sedang offline. Pesanan belum bisa dikirim.");
+    } else {
+      UIUtils.showToast("Sudah tersambung lagi. Muat ulang halaman untuk data terbaru.");
+    }
+    bar.classList.toggle("hidden", !offline);
+  }
+
+  window.addEventListener("online", check);
+  window.addEventListener("offline", check);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) check();
+  });
+  check();
 }
 
 // PWA: toko bisa "dipasang" di layar HP dan tetap terbuka saat sinyal hilang.

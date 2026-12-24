@@ -71,6 +71,7 @@ function createOrder(items, form) {
     note: form.note || "",
     deliveryMethod: form.deliveryMethod,
     zoneId: form.zoneId || 0,
+    location: form.location || "",
     paymentMethod: form.paymentMethod,
   };
 }
@@ -97,6 +98,7 @@ function createOrderFromApi(raw) {
     note: _str(raw.note),
     deliveryMethod: _str(raw.delivery_method),
     zoneName: _str(raw.zone_name),
+    location: _str(raw.location), // "" | "wa" | "lat,lng"
     paymentMethod: _str(raw.payment_method),
   };
 }
