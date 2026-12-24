@@ -48,12 +48,6 @@ const Components = (() => {
       style="color:${brand.color};background:${brand.color}18">${esc(brand.label)}</span>`;
   }
 
-  function _badge(product, inline = false) {
-    if (!product.badge) return "";
-    const style = inline ? ` style="position:static;display:inline-block"` : "";
-    return `<span class="product-card__badge"${style}>${esc(product.badge)}</span>`;
-  }
-
   function _variantText(item, sep) {
     return [item.color, item.size].filter(Boolean).join(sep);
   }
@@ -493,42 +487,35 @@ const Components = (() => {
   // ── Product List Item (for list view) ────────────────────────────────────
 
   function productListItem(product) {
-    const isWish = WishlistService.has(product.id);
-
-    const stockEl =
+    const [stockClass, stockText] =
       product.stock === 0
-        ? `<span class="list-stock list-stock--empty">❌ Habis</span>`
+        ? ["empty", "Stok habis"]
         : product.stock <= 5
-          ? `<span class="list-stock list-stock--low">⚠️ Sisa ${product.stock}</span>`
-          : `<span class="list-stock list-stock--ok">✅ Stok ${product.stock}</span>`;
+          ? ["low", `Sisa ${product.stock}`]
+          : ["ok", `Stok ${product.stock}`];
 
     return `
-      <div class="product-list-item fade-in-up" onclick="ProductModalView.open(${product.id})">
+      <div class="product-list-item ${product.stock === 0 ? "product-list-item--empty" : ""} fade-in-up"
+        onclick="ProductModalView.open(${product.id})">
         <div class="product-list-item__img ${product.type === "beauty" ? "product-card__img--beauty" : ""}">
           ${_media(product)}
+          ${product.badge ? `<span class="product-card__badge">${esc(product.badge)}</span>` : ""}
         </div>
         <div class="product-list-item__body">
-          <div class="product-list-item__meta">
-            ${_brandTag(product)}
-            ${_badge(product, true)}
-            ${stockEl}
-          </div>
+          ${_brandTag(product)}
           <h3 class="product-list-item__name">${esc(product.name)}</h3>
           <p class="product-list-item__desc">${esc(product.desc)}</p>
-          <p class="product-list-item__price">${formatRp(product.price)}</p>
+          <p class="list-stock list-stock--${stockClass}">${stockText}</p>
+          <div class="product-list-item__foot">
+            <p class="product-list-item__price">${formatRp(product.price)}</p>
+            <button class="btn-add-cart product-list-item__btn" aria-label="Lihat detail ${esc(product.name)}"
+              onclick="event.stopPropagation(); ProductModalView.open(${product.id})">
+              Lihat<span> Detail</span>
+            </button>
+          </div>
         </div>
-        <div class="product-list-item__actions" onclick="event.stopPropagation()">
-          <button class="btn-primary" style="font-size:.8rem;padding:9px 14px;border-radius:var(--r-md)"
-            onclick="ProductModalView.open(${product.id})">
-            🛒 Keranjang
-          </button>
-          <button class="btn-wishlist-pill ${isWish ? "btn-wishlist-pill--active" : ""}"
-            style="padding:8px 14px;font-size:.8rem"
-            data-wish-id="${product.id}"
-            onclick="WishlistView.toggle(${product.id})"
-            aria-label="${isWish ? "Hapus dari wishlist" : "Tambah ke wishlist"}">
-            ${wishIcon(isWish)}
-          </button>
+        <div class="product-list-item__wish" onclick="event.stopPropagation()">
+          ${_wishBtn(product.id, WishlistService.has(product.id))}
         </div>
       </div>`;
   }

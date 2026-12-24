@@ -708,6 +708,7 @@ button {
 
 .product-card__brand {
   display: inline-block;
+  align-self: flex-start;
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -2370,115 +2371,170 @@ button {
 
 /* ── Product List View ────────────────────────────────── */
 .product-list-view {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+}
+@media (min-width: 900px) {
+  .product-list-view {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
 }
 
 .product-list-item {
+  position: relative;
+  display: flex;
   background: var(--white);
+  border: 1px solid #f0e8f5;
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-card);
-  display: flex;
-  align-items: center;
   cursor: pointer;
   overflow: hidden;
-  transition:
-    transform 0.2s,
-    box-shadow 0.2s;
-  border: 1px solid #f5eefa;
+  transition: box-shadow 0.2s;
 }
 .product-list-item:hover {
-  transform: translateY(-2px);
   box-shadow: var(--shadow-hover);
 }
 
+/* Foto setinggi kartu, label promo menempel di foto */
 .product-list-item__img {
-  width: 100px;
-  height: 100px;
+  position: relative;
+  width: 160px;
+  min-height: 160px;
   flex-shrink: 0;
   background: linear-gradient(135deg, var(--lavender), var(--rose));
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 2.8rem;
+  font-size: 3.4rem;
+}
+.product-list-item__img .media-img {
+  position: absolute;
+  inset: 0;
+}
+.product-list-item__img .product-card__badge {
+  top: 8px;
+  left: 8px;
+}
+.product-list-item--empty .product-list-item__img {
+  filter: grayscale(1);
+  opacity: 0.6;
 }
 
 .product-list-item__body {
   flex: 1;
-  padding: 14px 16px;
   min-width: 0;
-}
-
-.product-list-item__meta {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 14px 16px;
 }
-
+.product-list-item__body .product-card__brand {
+  max-width: calc(100% - 40px); /* sisakan tempat tombol wishlist */
+}
 .product-list-item__name {
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--dark);
-  margin-bottom: 4px;
   line-height: 1.3;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+  padding-right: 32px; /* tidak tertimpa tombol wishlist */
 }
 .product-list-item__desc {
   font-size: 0.8rem;
   color: var(--mid);
   line-height: 1.5;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.product-list-item__foot {
+  display: flex;
+  flex-wrap: wrap; /* harga jutaan di HP kecil: tombol turun ke bawah */
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 8px;
 }
 .product-list-item__price {
   font-size: 1.05rem;
   font-weight: 700;
   color: var(--accent-strong);
+  white-space: nowrap;
 }
-
-.product-list-item__actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px 16px;
-  flex-shrink: 0;
-  align-items: stretch;
+.product-list-item__btn {
+  width: auto;
+  min-height: 40px;
+  white-space: nowrap;
+}
+.product-list-item__wish {
+  position: absolute;
+  top: 8px;
+  right: 8px;
 }
 
 .list-stock {
-  font-size: 0.7rem;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: var(--r-full);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--mid);
 }
-.list-stock--ok {
-  background: #f0fdf4;
-  color: #16a34a;
+.list-stock::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
 }
 .list-stock--low {
-  background: #fffbeb;
-  color: #d97706;
+  color: #b45309;
+  font-weight: 700;
 }
 .list-stock--empty {
-  background: #fef2f2;
-  color: #dc2626;
+  color: #b91c1c;
+  font-weight: 700;
+}
+.list-stock--low::before,
+.list-stock--empty::before {
+  background: currentColor;
 }
 
-/* Mobile adjustments */
 @media (max-width: 640px) {
   .product-list-item__img {
-    width: 80px;
-    height: 80px;
-    font-size: 2.2rem;
-  }
-  .product-list-item__actions {
-    padding: 10px 12px;
+    width: 112px;
+    min-height: 136px;
+    font-size: 2.6rem;
   }
   .product-list-item__body {
-    padding: 10px 12px;
+    padding: 12px;
+  }
+  .product-list-item__name {
+    font-size: 0.92rem;
   }
   .product-list-item__desc {
+    display: none;
+  }
+  .product-list-item__price {
+    font-size: 0.98rem;
+  }
+}
+@media (max-width: 359px) {
+  .product-list-item__img {
+    width: 92px;
+  }
+  .product-list-item__btn span {
+    display: none;
+  }
+  /* Jumlah produk sudah ada di tab; beri tempat untuk pilihan urutan */
+  .sort-controls .filter-bar__count {
     display: none;
   }
 }
@@ -2690,6 +2746,14 @@ button {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
+}
+.filter-open-btn__icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--accent-strong);
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 .filter-open-btn__badge {
   min-width: 20px;

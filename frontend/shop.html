@@ -156,7 +156,11 @@
             onclick="FilterSheet.open()"
             aria-controls="filter-sheet"
           >
-            ⚙️ Filter
+            <svg class="filter-open-btn__icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+              <circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" />
+            </svg>
+            Filter
             <span class="filter-open-btn__badge hidden" id="filter-count-badge"></span>
           </button>
           <span class="filter-bar__count" id="result-count"></span>

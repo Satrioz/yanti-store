@@ -70,9 +70,9 @@ const FilterView = (() => {
   }
 
   function reset() {
-    const currentType = _filter.type; // simpan type sebelum reset
-    _filter = createFilterState();
-    _filter.type = currentType; // kembalikan type setelah reset
+    // Tab dan pilihan tampilan (kotak/daftar) bukan filter: jangan ikut direset.
+    const { type, view } = _filter;
+    _filter = Object.assign(createFilterState(), { type, view });
 
     const sb = document.getElementById("search-box");
     if (sb) sb.value = "";
