@@ -3,6 +3,8 @@
 // lalu baca lewat this.dataset / this.closest(...).dataset.
 
 const Components = (() => {
+  const _count = (n) => (n == null ? "" : ` <span class="pill__count">${Number(n)}</span>`);
+
   // ── Filter pills ──────────────────────────────────────────────────────────
 
   function categoryPills(cats, activeId) {
@@ -10,7 +12,7 @@ const Components = (() => {
       .map(
         (c) => `
       <button class="pill ${c.id === activeId ? "active" : ""}" data-id="${esc(c.id)}"
-        onclick="FilterView.setCategory(this.dataset.id, this)">${esc(c.label)}</button>
+        onclick="FilterView.setCategory(this.dataset.id, this)">${esc(c.label)}${_count(c.count)}</button>
     `,
       )
       .join("");
@@ -22,7 +24,7 @@ const Components = (() => {
         (b) => `
       <button class="pill brand-pill ${b.id === activeId ? "active" : ""}"
         data-id="${esc(b.id)}"${/^#[0-9a-f]{6}$/i.test(b.color || "") ? ` style="--brand:${b.color}"` : ""}
-        onclick="FilterView.setBrand(this.dataset.id, this)">${esc(b.label)}</button>
+        onclick="FilterView.setBrand(this.dataset.id, this)">${esc(b.label)}${_count(b.count)}</button>
     `,
       )
       .join("");
@@ -385,40 +387,49 @@ const Components = (() => {
 
   // ── Price Range Slider ────────────────────────────────────────────────────
 
-  function priceRangeSlider(priceMin, priceMax) {
-    const min = PRICE_RANGE.min;
-    const max = PRICE_RANGE.max;
-    const pct1 = ((priceMin - min) / (max - min)) * 100;
-    const pct2 = ((priceMax - min) / (max - min)) * 100;
+  /** 70000 → "70rb", 1250000 → "1,25jt" */
+  function _shortRp(n) {
+    return n >= 1000000
+      ? (n / 1000000).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + "jt"
+      : (n / 1000).toLocaleString("id-ID") + "rb";
+  }
+
+  /** Rentang harga dalam kata; null berarti tanpa batas di sisi itu. */
+  function priceLabel(from, to) {
+    if (from === null) return `s.d. ${_shortRp(to)}`;
+    if (to === null) return `${_shortRp(from)} ke atas`;
+    return `${_shortRp(from)} – ${_shortRp(to)}`;
+  }
+
+  /** range dari priceRangeFor(); null = harga tidak perlu disaring. */
+  function priceFilter(range) {
+    if (!range) return "";
+    const slider = (id, value, handler, label) => `
+          <input type="range" class="price-range-input" id="${id}"
+            min="${range.min}" max="${range.max}" step="${range.step}" value="${value}"
+            oninput="FilterView.${handler}(this.value)" aria-label="${label}" />`;
+    const presets = range.presets
+      .map(
+        (p) => `
+          <button class="price-preset" aria-pressed="false"
+            data-from="${p.from ?? ""}" data-to="${p.to ?? ""}"
+            onclick="FilterView.togglePreset(this)">${priceLabel(p.from, p.to)}</button>`,
+      )
+      .join("");
 
     return `
       <div class="price-filter">
         <div class="price-filter__header">
-          <span class="price-filter__label">💰 Rentang Harga</span>
-          <div class="price-filter__values">
-            <span class="price-filter__val" id="price-min-label">${formatRp(priceMin)}</span>
-            <span class="price-filter__sep">—</span>
-            <span class="price-filter__val" id="price-max-label">${formatRp(priceMax)}</span>
-          </div>
+          <span class="shop-filter-label">Harga</span>
+          <span class="price-filter__val" id="price-label"></span>
         </div>
+        <div class="price-filter__presets">${presets}</div>
         <div class="price-slider-wrap">
           <div class="price-slider-track">
-            <div class="price-slider-fill" id="price-slider-fill"
-              style="left:${pct1}%;right:${100 - pct2}%"></div>
+            <div class="price-slider-fill" id="price-slider-fill"></div>
           </div>
-          <input type="range" class="price-range-input price-range-input--min"
-            id="price-range-min" min="${min}" max="${max}" step="${PRICE_RANGE.step}"
-            value="${priceMin}" oninput="FilterView.setPriceMin(this.value)"
-            aria-label="Harga minimum" />
-          <input type="range" class="price-range-input price-range-input--max"
-            id="price-range-max" min="${min}" max="${max}" step="${PRICE_RANGE.step}"
-            value="${priceMax}" oninput="FilterView.setPriceMax(this.value)"
-            aria-label="Harga maksimum" />
-        </div>
-        <div class="price-filter__presets">
-          <button class="price-preset" onclick="FilterView.setPricePreset(0,100000)">&lt; 100rb</button>
-          <button class="price-preset" onclick="FilterView.setPricePreset(100000,200000)">100–200rb</button>
-          <button class="price-preset" onclick="FilterView.setPricePreset(200000,${PRICE_RANGE.max})">&gt; 200rb</button>
+          ${slider("price-range-min", range.min, "setPriceMin", "Harga terendah")}
+          ${slider("price-range-max", range.max, "setPriceMax", "Harga tertinggi")}
         </div>
       </div>`;
   }
@@ -432,7 +443,7 @@ const Components = (() => {
     const brandLabel =
       filter.brand !== "semua" && Catalog.brand(filter.brand).label;
     const isPriceFiltered =
-      filter.priceMin > PRICE_RANGE.min || filter.priceMax < PRICE_RANGE.max;
+      filter.priceMin !== null || filter.priceMax !== null;
 
     const tag = (label, onclick) =>
       `<span class="active-tag">${label} <button onclick="${onclick}" aria-label="Hapus filter">✕</button></span>`;
@@ -444,7 +455,7 @@ const Components = (() => {
     if (isPriceFiltered)
       tags.push(
         tag(
-          `${formatRp(filter.priceMin)}–${formatRp(filter.priceMax)}`,
+          priceLabel(filter.priceMin, filter.priceMax),
           "FilterView.resetPrice()",
         ),
       );
@@ -540,7 +551,7 @@ const Components = (() => {
     stockBadge,
     wishIcon,
     wishPillInner,
-    priceRangeSlider,
+    priceFilter,
     activeFilterTags,
     viewToggle,
     productListItem,

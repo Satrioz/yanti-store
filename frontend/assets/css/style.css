@@ -504,8 +504,8 @@ button {
 }
 
 .pill {
-  border: 1.5px solid var(--accent);
-  color: var(--mid);
+  border: 1.5px solid #dccbe3;
+  color: var(--dark);
   border-radius: var(--r-full);
   padding: 6px 16px;
   font-size: 0.82rem;
@@ -517,6 +517,7 @@ button {
 }
 .pill.active,
 .pill:hover {
+  border-color: var(--accent-strong);
   background: var(--accent-strong);
   color: var(--white);
 }
@@ -525,12 +526,26 @@ button {
   font-weight: 600;
 }
 /* Warna tiap brand diatur di admin, dikirim sebagai --brand. */
-.brand-pill[style*="--brand"] {
-  border-color: var(--brand);
-  color: var(--brand);
+.brand-pill[style*="--brand"]::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.brand-pill[style*="--brand"].active::before,
+.brand-pill[style*="--brand"]:hover::before {
+  background: currentColor;
+}
+.pill__count {
+  margin-left: 2px;
+  font-size: 0.76rem;
 }
 .brand-pill[style*="--brand"].active,
 .brand-pill[style*="--brand"]:hover {
+  border-color: var(--brand);
   background: var(--brand);
   color: #fff;
 }
@@ -1773,15 +1788,38 @@ button {
   color: #c0457a;
 }
 .featured-section__see-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid var(--accent-strong);
+  border-radius: var(--r-full);
+  background: var(--white);
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--accent-strong);
-  text-decoration: none;
-  transition: opacity 0.2s;
   white-space: nowrap;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.featured-section__see-all svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.2s;
 }
 .featured-section__see-all:hover {
-  opacity: 0.7;
+  background: var(--accent-strong);
+  color: var(--white);
+}
+.featured-section__see-all:hover svg {
+  transform: translateX(4px);
 }
 
 /* ── SHOP PAGE ── */
@@ -1811,6 +1849,7 @@ button {
 
 .shop-tabs {
   background: var(--white);
+  padding: 0 16px; /* sejajar dengan judul dan filter */
   border-bottom: 1px solid #f0e8f5;
   position: sticky;
   top: 60px;
@@ -1820,12 +1859,12 @@ button {
   max-width: 1152px;
   margin: 0 auto;
   display: flex;
-  padding: 0 16px;
-  gap: 4px;
+  gap: 28px;
 }
 .shop-tab {
-  padding: 12px 20px;
-  font-size: 0.88rem;
+  min-height: 48px;
+  padding: 0;
+  font-size: 0.92rem;
   font-weight: 600;
   color: var(--mid);
   background: none;
@@ -1844,6 +1883,12 @@ button {
   border-bottom-color: var(--accent-strong);
 }
 
+.shop-tab__count {
+  margin-left: 4px;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
 .shop-filter-row {
   background: var(--white);
   padding: 16px 16px 20px;
@@ -1857,11 +1902,9 @@ button {
   gap: 14px;
 }
 .shop-filter-label {
-  font-size: 0.72rem;
+  font-size: 0.88rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--mid);
+  color: var(--dark);
   margin-bottom: 8px;
 }
 
@@ -2142,47 +2185,19 @@ button {
 }
 
 /* ── Price Range Slider ───────────────────────────────── */
-.price-filter {
-  padding: 4px 0;
-}
-
 .price-filter__header {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 14px;
   flex-wrap: wrap;
-  gap: 8px;
-}
-
-.price-filter__label {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--mid);
-}
-
-.price-filter__values {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  gap: 0 12px;
 }
 
 .price-filter__val {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--dark);
-  background: #f5eefa;
-  padding: 3px 10px;
-  border-radius: var(--r-sm);
-  min-width: 80px;
-  text-align: center;
-}
-
-.price-filter__sep {
-  font-size: 0.78rem;
-  color: var(--mid);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--accent-strong);
+  font-variant-numeric: tabular-nums;
 }
 
 .price-slider-wrap {
@@ -2190,7 +2205,7 @@ button {
   height: 36px;
   display: flex;
   align-items: center;
-  margin-bottom: 10px;
+  margin-top: 8px;
 }
 
 .price-slider-track {
@@ -2207,9 +2222,6 @@ button {
   height: 4px;
   background: linear-gradient(to right, var(--accent), #a855a0);
   border-radius: 99px;
-  transition:
-    left 0.1s,
-    right 0.1s;
 }
 
 .price-range-input {
@@ -2228,11 +2240,11 @@ button {
 .price-range-input::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--white);
-  border: 2.5px solid var(--accent);
+  border: 3px solid var(--accent-strong);
   box-shadow: 0 2px 6px rgba(192, 132, 176, 0.4);
   cursor: pointer;
   pointer-events: all;
@@ -2247,14 +2259,23 @@ button {
 }
 
 .price-range-input::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--white);
-  border: 2.5px solid var(--accent);
+  border: 3px solid var(--accent-strong);
   box-shadow: 0 2px 6px rgba(192, 132, 176, 0.4);
   cursor: pointer;
   pointer-events: all;
+}
+
+.price-range-input:focus-visible::-webkit-slider-thumb {
+  outline: 3px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+.price-range-input:focus-visible::-moz-range-thumb {
+  outline: 3px solid var(--accent-strong);
+  outline-offset: 2px;
 }
 
 .price-filter__presets {
@@ -2279,6 +2300,11 @@ button {
   border-color: var(--accent-strong);
   color: var(--accent-strong);
   background: rgba(192, 132, 176, 0.06);
+}
+.price-preset[aria-pressed="true"] {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+  color: var(--white);
 }
 
 /* ── Active Filter Tags ───────────────────────────────── */
@@ -2591,6 +2617,32 @@ button {
    POLISH v0.2.1 — hasil review UI
    ══════════════════════════════════════ */
 
+/* Tombol Reset hanya muncul bila ada filter yang aktif */
+.filter-bar:has(#active-filter-tags:empty) {
+  display: none;
+}
+.sort-controls {
+  margin-left: auto;
+}
+
+/* Beranda di HP: judul dan "Lihat semua" tetap satu baris */
+@media (max-width: 479px) {
+  .featured-section__header {
+    flex-wrap: nowrap;
+  }
+  .featured-section__title-group {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .featured-section__see-all {
+    padding: 0 14px;
+  }
+  .featured-section__see-all span span {
+    display: none;
+  }
+}
+
 /* ── Filter: kategori + panel bawah (HP) ── */
 .filter-sheet {
   display: flex;
@@ -2602,6 +2654,15 @@ button {
 .filter-sheet-overlay,
 .filter-open-btn {
   display: none;
+}
+/* Layar lebar: brand dan harga berdampingan, supaya produk cepat terlihat */
+@media (min-width: 768px) {
+  .filter-sheet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
+    gap: 16px 48px;
+    align-items: start;
+  }
 }
 /* Layar lebar: label & tombol filter rata kiri, satu garis dengan judulnya */
 .shop-filter-row .pills {

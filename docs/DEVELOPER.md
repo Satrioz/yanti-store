@@ -176,6 +176,9 @@ Tidak ada endpoint publik untuk membaca pesanan; pesanan hanya terlihat di admin
   `app.constants.js`). Filter hanya menampilkan brand/kategori yang punya produk di tab itu;
   nama brand di beranda (`[data-brands]`) diisi oleh `HeroView`. Jangan menulis nama brand
   langsung di HTML/JS.
+- **Filter harga** dihitung dari harga produk di tab yang aktif (`priceRangeFor` di
+  `app.constants.js`), jadi tidak ada batas yang perlu diubah saat ada produk lebih mahal.
+  `priceMin` / `priceMax` bernilai `null` berarti tanpa batas.
 - **Wishlist lewat link:** `shop.html?wishlist=3,7,12` menambahkan produk itu ke wishlist
   pengunjung, lalu parameter dihapus dari URL.
 - **Service worker** (`sw.js`): network-first untuk halaman, CSS, JS, dan API;

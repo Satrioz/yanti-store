@@ -33,7 +33,7 @@ const ProductService = (() => {
 
       const priceMatch =
         p.price >= (filter.priceMin ?? 0) &&
-        p.price <= (filter.priceMax ?? 999999999);
+        p.price <= (filter.priceMax ?? Infinity);
 
       const searchMatch =
         !q ||

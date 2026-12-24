@@ -70,21 +70,21 @@
           id="tab-semua"
           onclick="ShopView.setType('semua', this)"
         >
-          🌟 Semua
+          Semua <span class="shop-tab__count" id="tab-count-semua"></span>
         </button>
         <button
           class="shop-tab"
           id="tab-fashion"
           onclick="ShopView.setType('fashion', this)"
         >
-          👗 Fashion
+          Fashion <span class="shop-tab__count" id="tab-count-fashion"></span>
         </button>
         <button
           class="shop-tab"
           id="tab-beauty"
           onclick="ShopView.setType('beauty', this)"
         >
-          💄 Kosmetik
+          Kosmetik <span class="shop-tab__count" id="tab-count-beauty"></span>
         </button>
       </div>
     </div>
@@ -94,7 +94,7 @@
       <div class="shop-filter-row__inner">
         <!-- Kategori: di HP jadi satu baris yang bisa digeser -->
         <div class="filter-cat">
-          <p class="shop-filter-label">📂 Kategori</p>
+          <p class="shop-filter-label">Kategori</p>
           <div class="pills" id="category-pills"></div>
         </div>
 
@@ -117,7 +117,7 @@
             </button>
           </div>
           <div>
-            <p class="shop-filter-label">🏷️ Brand</p>
+            <p class="shop-filter-label">Brand</p>
             <div class="pills" id="brand-pills"></div>
           </div>
           <div id="price-range-wrap"></div>

@@ -2,6 +2,11 @@ const ShopView = (() => {
   let _activeType = "semua";
 
   function init() {
+    const counts = ProductService.getCountByType();
+    UIUtils.setText("tab-count-semua", ProductService.getAll().length);
+    UIUtils.setText("tab-count-fashion", counts.fashion);
+    UIUtils.setText("tab-count-beauty", counts.beauty);
+
     const params = new URLSearchParams(window.location.search);
     const type = params.get("type");
     _apply(["fashion", "beauty"].includes(type) ? type : "semua");
@@ -56,12 +61,6 @@ const ShopView = (() => {
     FilterView.reset();
     FilterView.render();
 
-    // Render price slider
-    UIUtils.setHtml(
-      "price-range-wrap",
-      Components.priceRangeSlider(PRICE_RANGE.min, PRICE_RANGE.max),
-    );
-
     // Render view toggle
     UIUtils.setHtml("view-toggle-wrap", Components.viewToggle("grid"));
   }
@@ -100,9 +99,7 @@ const FilterSheet = (() => {
   function update(filter, count) {
     const active =
       (filter.brand !== "semua" ? 1 : 0) +
-      (filter.priceMin !== PRICE_RANGE.min || filter.priceMax !== PRICE_RANGE.max
-        ? 1
-        : 0);
+      (filter.priceMin !== null || filter.priceMax !== null ? 1 : 0);
     const badge = document.getElementById("filter-count-badge");
     if (badge) {
       badge.textContent = String(active);
