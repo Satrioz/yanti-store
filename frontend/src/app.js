@@ -15,6 +15,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 
 function _renderFeatured() {
+  const counts = ProductService.getCountByType();
+  UIUtils.setText("see-all-fashion", `(${counts.fashion})`);
+  UIUtils.setText("see-all-beauty", `(${counts.beauty})`);
   UIUtils.setHtml(
     "fashion-grid",
     ProductService.getFashionFeatured(4).map(Components.productCard).join(""),

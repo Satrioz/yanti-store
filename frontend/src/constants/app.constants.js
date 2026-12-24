@@ -1,11 +1,11 @@
 // Kategori & brand diatur pemilik di panel admin (Brand & Kategori) dan
 // dikirim lewat /api/v1/store. Lihat Catalog di bawah.
 
-const ALL_CATEGORIES = Object.freeze({ id: "semua", label: "🌟 Semua" });
+const ALL_CATEGORIES = Object.freeze({ id: "semua", label: "Semua" });
 const PROMO_CATEGORY = Object.freeze({ id: "promo", label: "🔥 Promo" });
 const ALL_BRANDS = Object.freeze({
   id: "semua",
-  label: "🌟 Semua Brand",
+  label: "Semua brand",
   color: null,
 });
 
@@ -21,21 +21,14 @@ const SORT_OPTIONS = Object.freeze([
 
 // ── Default filter state ──────────────────────────────────────────────────────
 
-/** Harga min & max untuk range slider */
-const PRICE_RANGE = Object.freeze({
-  min: 0,
-  max: 350000,
-  step: 5000,
-});
-
 const DEFAULT_FILTER = Object.freeze({
   category: "semua",
   brand: "semua",
   type: "semua",
   sort: "default",
   query: "",
-  priceMin: PRICE_RANGE.min,
-  priceMax: PRICE_RANGE.max,
+  priceMin: null, // null = tanpa batas, jadi produk semahal apa pun tetap tampil
+  priceMax: null,
   view: "grid", // 'grid' | 'list'
 });
 
@@ -95,13 +88,56 @@ function filterOptionsFor(type) {
   const products = ProductService.getAll().filter(
     (p) => type === "semua" || p.type === type,
   );
-  const hasPromo = products.some((p) => p.badge === "Promo");
+  const promo = products.filter((p) => p.badge === "Promo").length;
+  const withCount = (key) => (o) => ({
+    ...o,
+    count: products.filter((p) => p[key] === o.id).length,
+  });
   return {
     categories: [
       ALL_CATEGORIES,
-      ...Catalog.categories(products),
-      ...(hasPromo ? [PROMO_CATEGORY] : []),
+      ...Catalog.categories(products).map(withCount("category")),
+      ...(promo ? [{ ...PROMO_CATEGORY, count: promo }] : []),
     ],
-    brands: [ALL_BRANDS, ...Catalog.brands(products)],
+    brands: [ALL_BRANDS, ...Catalog.brands(products).map(withCount("brand"))],
   };
+}
+
+/**
+ * Batas slider dan pilihan cepat harga untuk satu tab, dihitung dari harga
+ * produknya. Null bila harganya tidak bervariasi (tidak ada yang bisa disaring).
+ */
+function priceRangeFor(type) {
+  const prices = ProductService.getAll()
+    .filter((p) => type === "semua" || p.type === type)
+    .map((p) => p.price)
+    .sort((a, b) => a - b);
+  if (!prices.length || prices[0] === prices[prices.length - 1]) return null;
+
+  const lowest = prices[0];
+  const highest = prices[prices.length - 1];
+  const span = highest - lowest;
+  const step = span <= 500000 ? 5000 : span <= 2000000 ? 10000 : 50000;
+  const min = Math.floor(lowest / step) * step;
+  const max = Math.ceil(highest / step) * step;
+
+  // Pilihan cepat membagi produk kira-kira sama banyak, dibulatkan ke angka
+  // yang enak dibaca. Satu produk yang sangat mahal tidak merusak pembagian.
+  const round = (n) => {
+    const unit = n < 100000 ? 10000 : n < 500000 ? 50000 : 100000;
+    return Math.round(n / unit) * unit;
+  };
+  const cuts = [1 / 3, 2 / 3]
+    .map((q) => round(prices[Math.floor(prices.length * q)]))
+    .filter((c, i, all) => c > min && c < max && all.indexOf(c) === i);
+  const edges = [null, ...cuts, null];
+  const presets = !cuts.length
+    ? []
+    : edges
+        .slice(1)
+        .map((to, i) => ({ from: edges[i], to }))
+        .filter((r) =>
+          prices.some((p) => p >= (r.from ?? 0) && p <= (r.to ?? Infinity)),
+        );
+  return { min, max, step, presets };
 }

@@ -15,6 +15,7 @@ const FilterView = (() => {
     );
     const sel = document.getElementById("sort-select");
     if (sel) sel.innerHTML = Components.sortOptions(_filter.sort);
+    _renderPrice();
     _renderLabel();
     ProductGridView.render(_filter);
   }
@@ -85,71 +86,74 @@ const FilterView = (() => {
 
   // ── Price filter ──────────────────────────────────────────────────────────
 
-  function setPriceMin(val) {
-    const min = parseInt(val, 10);
-    if (min >= _filter.priceMax) {
-      // Jangan biarkan slider melewati batas atas: kembalikan posisinya.
-      const el = document.getElementById("price-range-min");
-      if (el) el.value = _filter.priceMin;
-      return;
-    }
-    _filter.priceMin = min;
+  // Batas mengikuti harga produk di tab yang aktif. Pegangan slider di ujung
+  // berarti "tanpa batas" (null), bukan angka.
+  let _range = null;
+
+  function _renderPrice() {
+    _range = priceRangeFor(_filter.type);
+    UIUtils.setHtml("price-range-wrap", Components.priceFilter(_range));
+    _updatePriceUI();
+  }
+
+  function _applyPrice(from, to) {
+    _filter.priceMin = from !== null && from > _range.min ? from : null;
+    _filter.priceMax = to !== null && to < _range.max ? to : null;
     _updatePriceUI();
     ProductGridView.render(_filter);
+  }
+
+  // Kedua pegangan selalu berjarak minimal satu langkah.
+  function setPriceMin(val) {
+    const max = _filter.priceMax ?? _range.max;
+    _applyPrice(Math.min(Number(val), max - _range.step), _filter.priceMax);
   }
 
   function setPriceMax(val) {
-    const max = parseInt(val, 10);
-    if (max <= _filter.priceMin) {
-      const el = document.getElementById("price-range-max");
-      if (el) el.value = _filter.priceMax;
-      return;
-    }
-    _filter.priceMax = max;
-    _updatePriceUI();
-    ProductGridView.render(_filter);
+    const min = _filter.priceMin ?? _range.min;
+    _applyPrice(_filter.priceMin, Math.max(Number(val), min + _range.step));
   }
 
-  function setPricePreset(min, max) {
-    _filter.priceMin = min;
-    _filter.priceMax = max;
-    // Update slider inputs
-    const minEl = document.getElementById("price-range-min");
-    const maxEl = document.getElementById("price-range-max");
-    if (minEl) minEl.value = min;
-    if (maxEl) maxEl.value = max;
-    _updatePriceUI();
-    ProductGridView.render(_filter);
+  const _bound = (text) => (text === "" ? null : Number(text));
+
+  /** Pilihan cepat; ditekan lagi untuk membatalkan. */
+  function togglePreset(el) {
+    if (el.getAttribute("aria-pressed") === "true") resetPrice();
+    else _applyPrice(_bound(el.dataset.from), _bound(el.dataset.to));
   }
 
   function resetPrice() {
-    _filter.priceMin = PRICE_RANGE.min;
-    _filter.priceMax = PRICE_RANGE.max;
-    const minEl = document.getElementById("price-range-min");
-    const maxEl = document.getElementById("price-range-max");
-    if (minEl) minEl.value = PRICE_RANGE.min;
-    if (maxEl) maxEl.value = PRICE_RANGE.max;
-    _updatePriceUI();
-    ProductGridView.render(_filter);
+    if (_range) _applyPrice(null, null);
   }
 
   function _updatePriceUI() {
-    const min = PRICE_RANGE.min;
-    const max = PRICE_RANGE.max;
-    const pct1 = ((_filter.priceMin - min) / (max - min)) * 100;
-    const pct2 = ((_filter.priceMax - min) / (max - min)) * 100;
+    if (!_range) return;
+    const min = _filter.priceMin ?? _range.min;
+    const max = _filter.priceMax ?? _range.max;
+    const pct = (v) => ((v - _range.min) / (_range.max - _range.min)) * 100;
 
-    UIUtils.setText("price-min-label", formatRp(_filter.priceMin));
-    UIUtils.setText("price-max-label", formatRp(_filter.priceMax));
+    UIUtils.setText("price-label", `${formatRp(min)} – ${formatRp(max)}`);
+    for (const [id, value] of [["price-range-min", min], ["price-range-max", max]]) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      el.value = value;
+      el.setAttribute("aria-valuetext", formatRp(value));
+    }
+    // Saat keduanya berdempetan di kanan, pegangan kiri yang harus bisa ditarik.
+    const minEl = document.getElementById("price-range-min");
+    if (minEl) minEl.style.zIndex = pct(min) > 50 ? "2" : "";
 
     const fill = document.getElementById("price-slider-fill");
     if (fill) {
-      fill.style.left = pct1 + "%";
-      fill.style.right = 100 - pct2 + "%";
+      fill.style.left = pct(min) + "%";
+      fill.style.right = 100 - pct(max) + "%";
     }
-
-    // Update active tags
-    UIUtils.setHtml("active-filter-tags", Components.activeFilterTags(_filter));
+    document.querySelectorAll(".price-preset").forEach((b) => {
+      const on =
+        _bound(b.dataset.from) === _filter.priceMin &&
+        _bound(b.dataset.to) === _filter.priceMax;
+      b.setAttribute("aria-pressed", String(on));
+    });
   }
 
   // ── View toggle ───────────────────────────────────────────────────────────
@@ -171,7 +175,7 @@ const FilterView = (() => {
     getCurrentFilter,
     setPriceMin,
     setPriceMax,
-    setPricePreset,
+    togglePreset,
     resetPrice,
     setView,
   });
