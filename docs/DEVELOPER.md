@@ -187,6 +187,8 @@ Tidak ada endpoint publik untuk membaca pesanan; pesanan hanya terlihat di admin
   `priceMin` / `priceMax` bernilai `null` berarti tanpa batas.
 - **Wishlist lewat link:** `shop.html?wishlist=3,7,12` menambahkan produk itu ke wishlist
   pengunjung, lalu parameter dihapus dari URL.
+- **Tanda offline:** `_watchConnection()` di `common.js` mengecek `HEAD /healthz` (tidak lewat
+  service worker) dan menampilkan bar di atas halaman bila server tidak menjawab.
 - **Service worker** (`sw.js`): network-first untuk halaman, CSS, JS, dan API;
   cache-first untuk `/uploads/`; `/admin` tidak pernah di-cache.
   **Naikkan `VERSION`** setiap kali daftar `SHELL` berubah.

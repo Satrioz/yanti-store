@@ -3110,3 +3110,34 @@ button {
 .wishlist-item--soldout .wishlist-item__actions {
   justify-content: flex-end;
 }
+
+/* ── Pemberitahuan offline ─────────────────────────────────────────────── */
+.offline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 8px 16px;
+  background: #3b2a35;
+  color: #fff;
+  font-size: 0.9rem;
+  text-align: center;
+}
+.offline-bar.hidden {
+  display: none;
+}
+.offline-bar__retry {
+  min-height: 36px;
+  padding: 4px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 20px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.offline-bar__retry:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
