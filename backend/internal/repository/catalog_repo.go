@@ -17,7 +17,9 @@ type CatalogRepository interface {
 	FindBrandByKey(nameKey string) (*domain.Brand, error)
 	CreateBrand(b *domain.Brand, nameKey string) error
 	UpdateBrand(b *domain.Brand, nameKey string) error
-	DeleteBrand(id int) error
+	// DeleteBrand removes a brand. Products still using it get the brand slug
+	// moveTo in the same transaction.
+	DeleteBrand(b *domain.Brand, moveTo string) error
 
 	Categories(includeHidden bool) ([]domain.Category, error)
 	FindCategory(id int) (*domain.Category, error)
@@ -117,9 +119,22 @@ func (r *sqlCatalogRepo) UpdateBrand(b *domain.Brand, nameKey string) error {
 	return nil
 }
 
-func (r *sqlCatalogRepo) DeleteBrand(id int) error {
-	_, err := r.db.Exec(`DELETE FROM brands WHERE id = ?`, id)
-	return err
+func (r *sqlCatalogRepo) DeleteBrand(b *domain.Brand, moveTo string) error {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if moveTo != "" {
+		if _, err := tx.Exec(`UPDATE products SET brand = ?, updated_at = ? WHERE brand = ?`,
+			moveTo, time.Now().Unix(), b.Slug); err != nil {
+			return fmt.Errorf("move brand products: %w", err)
+		}
+	}
+	if _, err := tx.Exec(`DELETE FROM brands WHERE id = ?`, b.ID); err != nil {
+		return fmt.Errorf("delete brand: %w", err)
+	}
+	return tx.Commit()
 }
 
 // Categories are listed per type in their sort order.

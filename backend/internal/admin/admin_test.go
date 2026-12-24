@@ -293,6 +293,22 @@ func TestCatalogPage(t *testing.T) {
 		t.Error("brand not deleted")
 	}
 
+	// A brand in use shows its products, and is deleted by moving them.
+	var used domain.Brand
+	for _, b := range brands {
+		if b.Slug == "rabbani" {
+			used = b
+		}
+	}
+	del := "/admin/brands/" + strconv.Itoa(used.ID) + "/delete"
+	if _, page = e.get(t, "/admin/catalog"); !strings.Contains(page, `action="`+del+`"`) || !strings.Contains(page, `name="move_to"`) {
+		t.Error("no delete form for a brand in use")
+	}
+	res = e.post(t, del, url.Values{"csrf": {csrf}, "move_to": {"lainnya"}})
+	if loc := res.Header.Get("Location"); loc != "/admin/catalog?ok=brand-deleted#brand" {
+		t.Errorf("delete brand in use: location %q", loc)
+	}
+
 	e.post(t, "/admin/categories", url.Values{"csrf": {csrf}, "name": {"Lip Tint"}, "emoji": {"💋"}, "type": {"beauty"}})
 	if c, err := e.catalog.Category("lip-tint"); err != nil || c.Type != "beauty" {
 		t.Errorf("category = %+v, %v", c, err)

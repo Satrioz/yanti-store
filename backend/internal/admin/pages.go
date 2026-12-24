@@ -384,6 +384,10 @@ type catalogData struct {
 	Groups []catalogGroup // categories per product type
 	Colors []domain.Option
 	Types  []domain.Option
+	// Products per brand / category slug, archived ones included, so the page
+	// can show what blocks a delete.
+	ByBrand    map[string][]domain.Product
+	ByCategory map[string][]domain.Product
 }
 
 type catalogGroup struct {
@@ -402,7 +406,17 @@ func (h *Handler) catalogPage(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, err)
 		return
 	}
-	d := catalogData{Brands: brands, Colors: domain.BrandColors, Types: domain.ProductTypes}
+	products, err := h.products.List(true)
+	if err != nil {
+		h.serverError(w, err)
+		return
+	}
+	d := catalogData{Brands: brands, Colors: domain.BrandColors, Types: domain.ProductTypes,
+		ByBrand: map[string][]domain.Product{}, ByCategory: map[string][]domain.Product{}}
+	for _, p := range products {
+		d.ByBrand[p.Brand] = append(d.ByBrand[p.Brand], p)
+		d.ByCategory[p.Category] = append(d.ByCategory[p.Category], p)
+	}
 	for _, t := range domain.ProductTypes {
 		g := catalogGroup{Label: t.Label}
 		for _, c := range cats {
@@ -427,7 +441,7 @@ func (h *Handler) brandUpdate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) brandDelete(w http.ResponseWriter, r *http.Request) {
-	back(w, r, "/admin/catalog#brand", h.catalog.DeleteBrand(pathInt(r, "id")), "brand")
+	back(w, r, "/admin/catalog#brand", h.catalog.DeleteBrand(pathInt(r, "id"), r.PostFormValue("move_to")), "brand-deleted")
 }
 
 func (h *Handler) categoryAdd(w http.ResponseWriter, r *http.Request) {

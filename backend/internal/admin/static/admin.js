@@ -4,13 +4,59 @@
   document.addEventListener("submit", function (e) {
     var form = e.target;
     var msg = form.getAttribute("data-confirm");
-    if (msg && !window.confirm(msg)) {
+    if (msg && !form.confirmed) {
       e.preventDefault();
+      askConfirm(msg, form.getAttribute("data-confirm-ok") || "Lanjutkan", function () {
+        form.confirmed = true;
+        form.requestSubmit();
+      });
       return;
     }
     // Prevent double submits
     var btn = form.querySelector("button:not([type=button])");
     if (btn) setTimeout(function () { btn.disabled = true; }, 0);
+  });
+
+  // Confirmation dialog in the panel's own style. Cancel has the first focus,
+  // so a stray Enter never deletes anything.
+  function askConfirm(msg, okLabel, onOk) {
+    var dlg = document.createElement("dialog");
+    if (!dlg.showModal || !HTMLFormElement.prototype.requestSubmit) { // old browsers
+      if (window.confirm(msg)) onOk();
+      return;
+    }
+    dlg.className = "dialog";
+    var text = document.createElement("p");
+    text.id = "dialog-text";
+    text.textContent = msg;
+    dlg.setAttribute("aria-labelledby", text.id);
+    var actions = document.createElement("div");
+    actions.className = "dialog__actions";
+    var button = function (label, cls, fn) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn " + cls;
+      b.textContent = label;
+      b.addEventListener("click", fn);
+      actions.appendChild(b);
+    };
+    button("Kembali", "btn--ghost", function () { dlg.close(); });
+    button(okLabel, "btn--danger-solid", function () { dlg.close(); onOk(); });
+    dlg.addEventListener("close", function () { dlg.remove(); });
+    dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+    dlg.append(text, actions);
+    document.body.appendChild(dlg);
+    dlg.showModal();
+  }
+
+  // Result messages stay in view while scrolling, so they can be closed.
+  document.querySelectorAll(".alert--flash").forEach(function (el) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "alert__close";
+    b.textContent = "Tutup";
+    b.addEventListener("click", function () { el.remove(); });
+    el.appendChild(b);
   });
 
   // ── Variant rows ──────────────────────────────────────────────────────
@@ -92,7 +138,8 @@
     });
     if (!list.querySelector(".variant-row")) addRow();
     updateTotal();
-    alert(added + " varian ditambahkan. Jangan lupa klik Simpan.");
+    document.getElementById("gen-result").textContent =
+      added + " varian ditambahkan. Jangan lupa klik Simpan produk.";
   });
 
   // Photo preview

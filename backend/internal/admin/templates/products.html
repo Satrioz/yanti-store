@@ -2,8 +2,8 @@
 <div class="page-head">
   <h1 class="page-title">Produk</h1>
   <div class="page-head__actions">
-    <a class="btn btn--ghost" href="/admin/catalog">🏷️ Brand &amp; Kategori</a>
-    <a class="btn btn--primary" href="/admin/products/new">＋ Tambah produk</a>
+    <a class="btn btn--ghost" href="/admin/catalog">{{icon "tag"}}Brand &amp; Kategori</a>
+    <a class="btn btn--primary" href="/admin/products/new">{{icon "plus"}}Tambah produk</a>
   </div>
 </div>
 
@@ -14,6 +14,7 @@
   </nav>
   <form method="get" action="/admin/products" class="search">
     {{if .Data.ShowArchived}}<input type="hidden" name="arsip" value="1" />{{end}}
+    {{icon "search"}}
     <input type="search" name="q" value="{{.Data.Q}}" placeholder="Cari nama produk…" aria-label="Cari produk" />
   </form>
 </div>
@@ -28,8 +29,8 @@
     <div class="product-tile__body">
       <p class="product-tile__name">{{.Name}}</p>
       <p class="muted small">{{rupiah .Price}} · {{len .Variants}} varian</p>
-      <span class="pill {{if eq .Stock 0}}pill--red{{else if le .Stock 5}}pill--amber{{else}}pill--green{{end}}">
-        Stok {{.Stock}}
+      <span class="pill {{if eq .Stock 0}}pill--red{{else if le .Stock 5}}pill--low{{else}}pill--ok{{end}}">
+        {{if eq .Stock 0}}Stok habis{{else}}Stok {{.Stock}}{{end}}
       </span>
       {{if .Badge}}<span class="pill">{{.Badge}}</span>{{end}}
     </div>

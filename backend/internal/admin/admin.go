@@ -84,6 +84,7 @@ func New(c Config) *Handler {
 		"monthLabel": monthLabel,
 		"add":        func(a, b int) int { return a + b },
 		"join":       strings.Join,
+		"icon":       icon,
 	}
 	pages, _ := fs.Glob(templateFS, "templates/*.html")
 	for _, p := range pages {
@@ -226,15 +227,16 @@ type pageData struct {
 }
 
 var flashText = map[string]string{
-	"saved":    "✅ Perubahan disimpan.",
-	"created":  "✅ Produk ditambahkan.",
-	"archived": "📦 Produk diarsipkan (tidak tampil di toko).",
-	"restored": "✅ Produk ditampilkan lagi di toko.",
-	"status":   "✅ Status pesanan diperbarui.",
-	"zone":     "✅ Zona pengiriman diperbarui.",
-	"brand":    "✅ Brand diperbarui.",
-	"category": "✅ Kategori diperbarui.",
-	"password": "✅ Password diganti. Perangkat lain sudah dikeluarkan.",
+	"saved":         "Perubahan disimpan.",
+	"created":       "Produk ditambahkan.",
+	"archived":      "Produk diarsipkan (tidak tampil di toko).",
+	"restored":      "Produk ditampilkan lagi di toko.",
+	"status":        "Status pesanan diperbarui.",
+	"zone":          "Zona pengiriman diperbarui.",
+	"brand":         "Brand diperbarui.",
+	"brand-deleted": "Brand dihapus.",
+	"category":      "Kategori diperbarui.",
+	"password":      "Password diganti. Perangkat lain sudah dikeluarkan.",
 }
 
 func (h *Handler) render(w http.ResponseWriter, r *http.Request, name string, d pageData) {
