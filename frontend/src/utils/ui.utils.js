@@ -29,14 +29,38 @@ const UIUtils = (() => {
     );
   }
 
-  function openModal(id) {
-    document.getElementById(id)?.classList.add("open");
-    document.body.style.overflow = "hidden";
+  // Jendela yang sedang terbuka, yang paling atas di akhir.
+  const _layers = [];
+
+  /** Hanya jendela paling atas yang bisa dipakai; sisanya dikunci (inert). */
+  function _lockBackground() {
+    const top = _layers.at(-1)?.el;
+    for (const el of document.body.children) {
+      // Latar keranjang tetap bisa diketuk; toast & tanda offline tetap dibacakan.
+      if (el.matches("script, .cart-overlay, #toast, #offline-bar")) continue;
+      el.inert = Boolean(top) && el !== top;
+    }
+    document.body.style.overflow = top ? "hidden" : "";
   }
 
+  /** Buka jendela (modal, keranjang, wishlist) dan pindahkan fokus ke dalamnya. */
+  function openModal(id) {
+    const el = document.getElementById(id);
+    if (!el || el.classList.contains("open")) return;
+    _layers.push({ el, opener: document.activeElement });
+    el.classList.add("open");
+    _lockBackground();
+    el.focus({ preventScroll: true });
+  }
+
+  /** Tutup jendela dan kembalikan fokus ke tombol yang membukanya. */
   function closeModal(id) {
-    document.getElementById(id)?.classList.remove("open");
-    document.body.style.overflow = "";
+    const i = _layers.findIndex((l) => l.el.id === id);
+    if (i < 0) return;
+    const [{ el, opener }] = _layers.splice(i, 1);
+    el.classList.remove("open");
+    _lockBackground();
+    opener?.focus?.({ preventScroll: true });
   }
 
   function isModalOpen(id) {

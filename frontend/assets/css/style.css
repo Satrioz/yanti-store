@@ -416,7 +416,7 @@ button {
   transform: scale(0.98);
 }
 .btn-primary--green {
-  background: linear-gradient(135deg, #25d366, #128c7e);
+  background: linear-gradient(135deg, #15803d, #0f766e);
 }
 .btn-primary--full {
   width: 100%;
@@ -970,15 +970,15 @@ button {
 }
 .stock-badge--ok {
   background: #f0fdf4;
-  color: #16a34a;
+  color: #15803d;
 }
 .stock-badge--low {
   background: #fffbeb;
-  color: #d97706;
+  color: #b45309;
 }
 .stock-badge--empty {
   background: #fef2f2;
-  color: #dc2626;
+  color: #b91c1c;
 }
 
 /* ── CART SIDEBAR ── */
@@ -1240,7 +1240,7 @@ button {
 }
 .cart-actions__delete-btn {
   background: #fee2e2;
-  color: #dc2626;
+  color: #b91c1c;
   border: none;
   border-radius: var(--r-sm);
   padding: 6px 12px;
@@ -1575,6 +1575,7 @@ button {
 }
 .footer__link {
   color: var(--rose);
+  text-decoration: underline;
 }
 .footer__copy {
   margin-top: 10px;
@@ -1792,7 +1793,7 @@ button {
 }
 .featured-section__tag--beauty {
   background: #fde8f0;
-  color: #c0457a;
+  color: #a8326a;
 }
 .featured-section__see-all {
   display: inline-flex;
@@ -2990,6 +2991,34 @@ button {
   background: var(--white);
   border-top: 1px solid #f5eefa;
   box-shadow: 0 -6px 16px rgba(122, 92, 126, 0.08);
+}
+
+/* ── Jendela tertutup tidak bisa difokus ──
+   visibility berubah seketika saat dibuka, dan menunggu animasi saat ditutup. */
+#product-modal,
+.modal-overlay {
+  visibility: hidden;
+  outline: none;
+  transition:
+    opacity 0.3s,
+    visibility 0s 0.3s;
+}
+.cart-sidebar {
+  visibility: hidden;
+  outline: none;
+  transition:
+    right 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.32s cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 0s 0.32s;
+}
+#product-modal.open,
+.modal-overlay.open,
+.cart-sidebar.open {
+  visibility: visible;
+  transition-delay: 0s;
+}
+#order-submit-error {
+  margin-top: 16px;
 }
 
 /* ── Area sentuh minimal 44×44 ──

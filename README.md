@@ -18,7 +18,7 @@ instal aplikasi, dan bisa bayar di tempat (COD).
 
 ---
 
-## 🛍️ Cara belanja
+## Cara belanja
 
 1. **Buka toko** di browser HP.
 2. **Pilih produk**, lalu pilih warna dan ukuran. Stok tiap varian langsung terlihat.
@@ -41,33 +41,33 @@ instal aplikasi, dan bisa bayar di tempat (COD).
 
 ---
 
-## ✨ Yang bisa dilakukan pembeli
+## Yang bisa dilakukan pembeli
 
-- 🔎 **Cari & saring produk**: Fashion atau Kosmetik, kategori, brand (Rabbani, Nibras, Wardah, dan lainnya), dan harga.
-- 👗 **Lihat stok per warna & ukuran**: varian yang habis dicoret, jadi tidak salah pesan.
-- 🛒 **Keranjang tersimpan di HP**: tidak hilang walau browser ditutup.
-- ❤️ **Wishlist**: simpan produk incaran. Tekan **Simpan ke WhatsApp** supaya daftarnya bisa
+- **Cari & saring produk**: Fashion atau Kosmetik, kategori, brand (Rabbani, Nibras, Wardah, dan lainnya), dan harga.
+- **Lihat stok per warna & ukuran**: varian yang habis dicoret, jadi tidak salah pesan.
+- **Keranjang tersimpan di HP**: tidak hilang walau browser ditutup.
+- **Wishlist**: simpan produk incaran. Tekan **Simpan ke WhatsApp** supaya daftarnya bisa
   dibuka lagi di HP lain, atau dibagikan ke keluarga.
-- 🔗 **Bagikan produk ke grup WA**: link-nya tampil lengkap dengan foto, nama, dan harga.
-- 📱 **Pasang di layar HP** seperti aplikasi, dan tetap bisa dibuka saat sinyal hilang.
+- **Bagikan produk ke grup WA**: link-nya tampil lengkap dengan foto, nama, dan harga.
+- **Pasang di layar HP** seperti aplikasi, dan tetap bisa dibuka saat sinyal hilang.
 
-## 🧑‍💼 Yang bisa dilakukan pemilik toko
+## Yang bisa dilakukan pemilik toko
 
 Semua dari HP, lewat panel admin:
 
-- 📊 **Ringkasan**: omzet bulan ini, grafik 6 bulan, produk terlaris, stok yang menipis.
-- 🧾 **Pesanan**: kirim rincian dan tagihan ke WhatsApp pelanggan, konfirmasi setelah uang
+- **Ringkasan**: omzet bulan ini, grafik 6 bulan, produk terlaris, stok yang menipis.
+- **Pesanan**: kirim rincian dan tagihan ke WhatsApp pelanggan, konfirmasi setelah uang
   masuk, lalu tandai dikirim dan selesai. Isi chat mengikuti tahap pesanan; bila batal, alasannya ikut ditulis.
   Cari lewat nama, nomor WA, nomor pesanan, atau produk; saring menurut waktu, bayar, dan kirim.
-- 📁 **Riwayat per bulan**: lihat omzet tiap bulan dan unduh pesanannya sebagai CSV untuk Excel.
+- **Riwayat per bulan**: lihat omzet tiap bulan dan unduh pesanannya sebagai CSV untuk Excel.
   Pesanan percobaan bisa dihapus semua dari Pengaturan (database dicadangkan dulu).
   Pesanan yang tidak dikonfirmasi dalam 36 jam **batal otomatis** dan stoknya kembali.
-- 👗 **Produk**: tambah dan ubah produk, unggah foto, atur stok tiap warna & ukuran.
-- 🏷️ **Brand & Kategori**: brand baru cukup diketik saat menambah produk. Nama, warna label,
+- **Produk**: tambah dan ubah produk, unggah foto, atur stok tiap warna & ukuran.
+- **Brand & Kategori**: brand baru cukup diketik saat menambah produk. Nama, warna label,
   dan kategori bisa dirapikan di satu halaman.
-- ⚙️ **Pengaturan**: nomor WA toko, alamat, jam buka, Google Maps, info rekening, zona ongkir.
+- **Pengaturan**: nomor WA toko, alamat, jam buka, Google Maps, info rekening, zona ongkir.
 
-## 🔒 Privasi & keamanan
+## Privasi & keamanan
 
 - Pembeli **tidak perlu membuat akun**. Data yang diminta hanya nama, nomor WA, dan alamat
   (bila diantar), dan hanya bisa dilihat pemilik toko. Titik lokasi hanya diambil kalau
@@ -77,18 +77,18 @@ Semua dari HP, lewat panel admin:
 
 ---
 
-## 🗺️ Rencana berikutnya
+## Rencana berikutnya
 
-- 🔔 Notifikasi pesanan baru ke HP pemilik toko
-- 🖼️ Beberapa foto per produk
-- 🏷️ Harga coret untuk promo
-- 💳 Pembayaran online (QRIS otomatis)
-- 🚚 Lacak pengiriman
-- 💄 Coba warna lipstik di wajah lewat kamera HP
+- Notifikasi pesanan baru ke HP pemilik toko
+- Beberapa foto per produk
+- Harga coret untuk promo
+- Pembayaran online (QRIS otomatis)
+- Lacak pengiriman
+- Coba warna lipstik di wajah lewat kamera HP
 
 ---
 
-## 👩‍💻 Untuk developer
+## Untuk developer
 
 Cara menjalankan, struktur kode, dan aturan kontribusi ada di
 **[docs/DEVELOPER.md](docs/DEVELOPER.md)**, dan rencana pekerjaannya di
