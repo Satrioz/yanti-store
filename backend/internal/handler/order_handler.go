@@ -20,21 +20,29 @@ type OrderHandler struct {
 }
 
 // NewOrderHandler creates an OrderHandler. Each IP may place at most
-// 10 orders per hour, so nobody can hold all stock with fake orders.
+// 30 orders per hour, so nobody can hold all stock with fake orders. It is not
+// lower because customers of one mobile operator often share an IP.
 func NewOrderHandler(svc service.OrderService, trustProxy bool) *OrderHandler {
 	return &OrderHandler{
 		service:    svc,
-		limiter:    NewRateLimiter(10, time.Hour),
+		limiter:    NewRateLimiter(30, time.Hour),
 		trustProxy: trustProxy,
 	}
 }
 
 // Create handles POST /api/v1/orders
 func (h *OrderHandler) Create(w http.ResponseWriter, r *http.Request) {
-	if !h.limiter.Allow(ClientIP(r, h.trustProxy)) {
-		respondError(w, http.StatusTooManyRequests, "terlalu banyak pesanan dari perangkat ini, coba lagi nanti")
+	ip := ClientIP(r, h.trustProxy)
+	if !h.limiter.Allow(ip) {
+		respondError(w, http.StatusTooManyRequests, "terlalu banyak pesanan dari jaringan ini, coba lagi nanti")
 		return
 	}
+	stored := false
+	defer func() {
+		if !stored {
+			h.limiter.Refund(ip) // a rejected order holds no stock
+		}
+	}()
 	r.Body = http.MaxBytesReader(w, r.Body, maxOrderBodyBytes)
 
 	var req service.CreateOrderRequest
@@ -53,5 +61,6 @@ func (h *OrderHandler) Create(w http.ResponseWriter, r *http.Request) {
 		respondServiceError(w, err)
 		return
 	}
+	stored = true
 	respondJSON(w, http.StatusCreated, order)
 }

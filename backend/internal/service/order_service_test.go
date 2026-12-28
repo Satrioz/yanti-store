@@ -405,6 +405,8 @@ func TestList_Filter(t *testing.T) {
 		{"order number", domain.OrderFilter{Query: "#2"}, []int{budi.ID}},
 		{"phone saved with 0, searched with +62", domain.OrderFilter{Query: "+62 812-3456"}, []int{siti.ID}},
 		{"phone saved with 62, searched with 0", domain.OrderFilter{Query: "08571111"}, []int{budi.ID}},
+		{"start of a phone saved with 62", domain.OrderFilter{Query: "0857"}, []int{budi.ID}},
+		{"last digits that look like a prefix", domain.OrderFilter{Query: "6234"}, nil},
 		{"product", domain.OrderFilter{Query: siti.Items[0].Name}, both},
 		{"payment", domain.OrderFilter{Payment: domain.PaymentCOD}, []int{budi.ID}},
 		{"status", domain.OrderFilter{Status: domain.StatusPending}, []int{siti.ID}},

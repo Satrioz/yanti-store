@@ -192,7 +192,8 @@ func orderWhere(f domain.OrderFilter) (string, []any) {
 
 // phoneSearch returns the digits to look for when q looks like a phone number.
 // The 0 / 62 prefix is dropped because customers type either one. Fewer than
-// four digits would match nearly every number, so those are not searched.
+// four digits would match nearly every number, so those are not searched, and
+// "6212" is taken as four digits of the number, not as the prefix plus "12".
 func phoneSearch(q string) string {
 	if strings.Trim(q, "0123456789 +-") != "" {
 		return ""
@@ -201,7 +202,7 @@ func phoneSearch(q string) string {
 	if len(d) < 4 {
 		return ""
 	}
-	if strings.HasPrefix(d, "62") {
+	if strings.HasPrefix(d, "62") && len(d) >= 6 {
 		return d[2:]
 	}
 	return strings.TrimPrefix(d, "0")

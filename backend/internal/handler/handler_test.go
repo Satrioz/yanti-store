@@ -1,15 +1,19 @@
 package handler
 
 import (
+	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Satrioz/yanti-store/internal/db"
+	"github.com/Satrioz/yanti-store/internal/domain"
 	"github.com/Satrioz/yanti-store/internal/repository"
 	"github.com/Satrioz/yanti-store/internal/service"
 )
@@ -104,17 +108,39 @@ func TestStoreInfo(t *testing.T) {
 
 func TestOrderRateLimit(t *testing.T) {
 	srv := newTestServer(t)
-	last := 0
-	for i := 0; i < 11; i++ {
-		res, err := http.Post(srv.URL+"/api/v1/orders", "application/json", strings.NewReader(`{}`))
+	post := func(body string) int {
+		res, err := http.Post(srv.URL+"/api/v1/orders", "application/json", strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
 		res.Body.Close()
-		last = res.StatusCode
+		return res.StatusCode
 	}
-	if last != http.StatusTooManyRequests {
-		t.Fatalf("11th order: %d, want 429", last)
+	// Rejected orders don't use up the limit.
+	for i := 0; i < 40; i++ {
+		if code := post(`{}`); code != http.StatusBadRequest {
+			t.Fatalf("invalid order %d: %d, want 400", i+1, code)
+		}
+	}
+	for id := 1; id <= 31; id++ { // one of each product, so stock never runs out
+		_, body := get(t, fmt.Sprintf("%s/api/v1/products/%d", srv.URL, id))
+		var p struct{ Data domain.Product }
+		if err := json.Unmarshal([]byte(body), &p); err != nil {
+			t.Fatal(err)
+		}
+		v := slices.IndexFunc(p.Data.Variants, func(v domain.Variant) bool { return v.Stock > 0 })
+		if v < 0 {
+			t.Fatalf("product %d is sold out", id)
+		}
+		code := post(fmt.Sprintf(`{"customer_name":"Siti","customer_phone":"081234567890","delivery_method":"ambil",
+			"payment_method":"cod","items":[{"product_id":%d,"variant_id":%d,"qty":1}]}`, id, p.Data.Variants[v].ID))
+		want := http.StatusCreated
+		if id == 31 {
+			want = http.StatusTooManyRequests
+		}
+		if code != want {
+			t.Fatalf("order %d: %d, want %d", id, code, want)
+		}
 	}
 }
 

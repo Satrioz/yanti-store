@@ -119,7 +119,7 @@ yanti-store/
 |---|---|
 | `GET /api/v1/products`, `GET /api/v1/products/{id}` | Katalog (produk yang diarsipkan tidak tampil) |
 | `GET /api/v1/store` | Info toko, zona ongkir, brand & kategori yang tampil |
-| `POST /api/v1/orders` | Buat pesanan (maks. 10/jam per IP, body maks. 64 KiB) |
+| `POST /api/v1/orders` | Buat pesanan (maks. 30 pesanan berhasil/jam per IP, body maks. 64 KiB) |
 | `GET /produk/{id}` | Halaman toko dengan tag OG untuk preview WhatsApp |
 | `GET /uploads/...` | Foto produk (cache immutable) |
 | `/admin/...` | Panel admin (butuh login) |
