@@ -7,11 +7,11 @@ Daftar pekerjaan berikutnya ada di [ROADMAP.md](ROADMAP.md).
 - [Menjalankan di komputer](#menjalankan-di-komputer)
 - [Konfigurasi](#konfigurasi)
 - [Tech stack](#tech-stack)
-- [Struktur project](#struktur-project)
-- [Arsitektur & aturan penting](#arsitektur--aturan-penting)
-- [Tes](#tes)
+- [Project structure](#project-structure)
+- [Architecture & rules](#architecture--rules)
+- [Testing](#testing)
 - [Deploy](#deploy)
-- [Alur kerja git](#alur-kerja-git)
+- [Git workflow](#git-workflow)
 
 ---
 
@@ -77,24 +77,24 @@ lewat env, melainkan di panel admin → **Pengaturan** (tersimpan di tabel `sett
 | Toko | HTML, CSS, Vanilla JavaScript: tanpa framework dan tanpa build step. PWA (manifest + service worker). |
 | Admin | Go `html/template` + form HTML biasa, sedikit JS untuk kenyamanan (semua halaman tetap jalan tanpa JS) |
 | Backend | Go stdlib `net/http` (routing Go 1.22: `GET /x/{id}`) |
-| Database | SQLite, mode WAL, migrasi `.sql` yang di-embed |
-| Dependensi | `modernc.org/sqlite`, `golang.org/x/crypto/bcrypt`, `golang.org/x/image` |
+| Database | SQLite, mode WAL, migration `.sql` yang di-embed |
+| Dependency | `modernc.org/sqlite`, `golang.org/x/crypto/bcrypt`, `golang.org/x/image` |
 | Font | DM Sans & Playfair Display, disimpan di `frontend/assets/fonts/` (SIL OFL) |
 
 ---
 
-## Struktur project
+## Project structure
 
 ```
 yanti-store/
 ├── backend/
-│   ├── cmd/server/main.go        ← entry point, perintah passwd/backup, tugas latar
+│   ├── cmd/server/main.go        ← entry point, command passwd/backup, background job
 │   └── internal/
 │       ├── config/               ← konfigurasi dari environment
-│       ├── db/                   ← buka SQLite + migrasi (migrations/*.sql)
+│       ├── db/                   ← buka SQLite + migration (migrations/*.sql)
 │       ├── domain/               ← Product, Variant, Order, status, error, format Rupiah
 │       ├── repository/           ← query SQL + seed produk awal
-│       ├── service/              ← logika bisnis: pesanan, stok, login, foto, pengaturan
+│       ├── service/              ← business logic: pesanan, stok, login, foto, pengaturan
 │       ├── handler/              ← API JSON, file toko, /produk/{id}, middleware
 │       └── admin/                ← panel admin (templates/, static/ di-embed)
 ├── frontend/
@@ -129,31 +129,31 @@ Tidak ada endpoint publik untuk membaca pesanan; pesanan hanya terlihat di admin
 
 ---
 
-## Arsitektur & aturan penting
+## Architecture & rules
 
 ### Backend
 
-- **Lapisan:** `handler` → `service` → `repository`. Validasi dan aturan bisnis ada di
+- **Layered architecture:** `handler` → `service` → `repository`. Validasi dan business logic ada di
   `service`; `repository` hanya SQL.
-- **Error domain:** pakai `domain.NewError(domain.ErrInvalidInput, "...")` (atau
+- **Domain error:** pakai `domain.NewError(domain.ErrInvalidInput, "...")` (atau
   `ErrNotFound` / `ErrInsufficientStock`). Handler memetakannya ke 400/404/409; error lain
   menjadi 500 tanpa membocorkan detail.
-- **SQLite satu koneksi** (`SetMaxOpenConns(1)`): jangan menjalankan query lain selagi
+- **Single connection SQLite** (`SetMaxOpenConns(1)`): jangan menjalankan query lain selagi
   `rows` masih terbuka. Tutup dulu `rows`, baru query berikutnya.
-- **Migrasi:** tambah file baru `internal/db/migrations/000N_nama.sql`. Jangan mengubah
-  migrasi yang sudah ada; yang sudah dijalankan dicatat di tabel `schema_migrations`.
-- **Stok per varian** (warna × ukuran). Saat pesanan dibuat, stok dipesan atomik dalam
+- **Migration:** tambah file baru `internal/db/migrations/000N_nama.sql`. Jangan mengubah
+  migration yang sudah ada; yang sudah dijalankan dicatat di tabel `schema_migrations`.
+- **Stok per varian** (warna × ukuran). Saat pesanan dibuat, stok di-reserve secara atomic dalam
   satu transaksi (`UPDATE ... WHERE stock >= ?`), jadi tidak bisa oversell. Stok kembali
   saat pesanan dibatalkan.
 - **Status pesanan:** `menunggu → dikonfirmasi → dikirim → selesai`, dan `batal` dari
   menunggu/dikonfirmasi. Transisi diatur di `domain/order.go`.
 - **Chat admin ke pelanggan** disusun di `admin/messages.go` menurut status, cara bayar, dan
   cara kirim. Jangan pakai emoji di pesan WhatsApp: rusak di WhatsApp Desktop lewat link `wa.me`.
-- **Pengiriman & pembayaran tidak punya nilai bawaan:** pembeli harus memilih, dan server
+- **Pengiriman & pembayaran tidak punya default value:** pembeli harus memilih, dan server
   menolak pesanan yang kosong. `orders.location` berisi `""` (alamat tertulis saja), `"wa"`
   (dikirim lewat chat), atau `"lat,lng"` dari GPS. Pesanan ambil di toko tidak menyimpan lokasi.
   GPS browser hanya jalan di HTTPS (atau `localhost`).
-- **Brand & kategori** ada di tabel `brands` dan `categories` (migrasi `0002`); produk
+- **Brand & kategori** ada di tabel `brands` dan `categories` (migration `0002`); produk
   menyimpan slug-nya. Brand diketik bebas di form produk: `CatalogService.ResolveBrand`
   mencocokkan nama atau slug tanpa peduli huruf besar/kecil, dan membuat brand baru bila
   belum ada (warna diambil dari palet `domain.BrandColors`). Brand tidak punya jenis; ia
@@ -161,10 +161,10 @@ Tidak ada endpoint publik untuk membaca pesanan; pesanan hanya terlihat di admin
   tidak bisa diubah. Kategori yang masih dipakai produk
   tidak bisa dihapus; brand bisa, dengan memindahkan produknya ke brand lain (`move_to`).
   Slug `semua` dan `promo` dicadangkan untuk filter toko.
-- **Tugas latar** (`runJobs` di `main.go`): setiap 10 menit membatalkan pesanan `menunggu`
+- **Background job** (`runJobs` di `main.go`): setiap 10 menit membatalkan pesanan `menunggu`
   yang lebih dari 36 jam (batas bayar di tagihan 24 jam); sekali sehari backup ke `data/backups/`.
-- **Admin:** password bcrypt; token sesi disimpan sebagai hash SHA-256, berlaku 7 hari;
-  token CSRF per sesi di setiap form POST; pemeriksaan Origin; login diblokir 15 menit
+- **Admin:** password bcrypt; session token disimpan sebagai hash SHA-256, berlaku 7 hari;
+  CSRF token per session di setiap form POST; Origin check; login diblokir 15 menit
   setelah 5 kali gagal. Semua halaman admin dikirim dengan `Cache-Control: no-store`.
 - **Foto:** di-decode, diputar sesuai EXIF, diperkecil ke 1200px + thumbnail 400px, lalu
   disimpan ulang sebagai JPEG. Penyimpanan ulang ini juga membuang EXIF/GPS dan memastikan
@@ -174,9 +174,9 @@ Tidak ada endpoint publik untuk membaca pesanan; pesanan hanya terlihat di admin
 
 - **Selalu escape data dari server** dengan `esc()` sebelum dimasukkan ke HTML string.
   Jangan menaruh data di atribut `onclick`; simpan di `data-*` lalu baca dari JS.
-- **Modul** memakai pola IIFE dengan variabel global (`CartService`, `ProductModalView`,
+- **Module** memakai pola IIFE dengan variabel global (`CartService`, `ProductModalView`,
   ...). Urutan `<script>` di `index.html` / `shop.html` penting.
-- **Penyimpanan di HP** (`localStorage`): keranjang `yanti_cart_v2`, wishlist `yanti_wishlist`,
+- **Local storage** (`localStorage`): keranjang `yanti_cart_v2`, wishlist `yanti_wishlist`,
   info toko `yanti_store_info`. Bila format datanya berubah, ganti nama key-nya.
 - **Brand & kategori** datang dari `/api/v1/store` (lihat `Catalog` di
   `app.constants.js`). Filter hanya menampilkan brand/kategori yang punya produk di tab itu;
@@ -187,19 +187,19 @@ Tidak ada endpoint publik untuk membaca pesanan; pesanan hanya terlihat di admin
   `priceMin` / `priceMax` bernilai `null` berarti tanpa batas.
 - **Wishlist lewat link:** `shop.html?wishlist=3,7,12` menambahkan produk itu ke wishlist
   pengunjung, lalu parameter dihapus dari URL.
-- **Tanda offline:** `_watchConnection()` di `common.js` mengecek `HEAD /healthz` (tidak lewat
+- **Offline notice:** `_watchConnection()` di `common.js` mengecek `HEAD /healthz` (tidak lewat
   service worker) dan menampilkan bar di atas halaman bila server tidak menjawab.
 - **Service worker** (`sw.js`): network-first untuk halaman, CSS, JS, dan API;
   cache-first untuk `/uploads/`; `/admin` tidak pernah di-cache.
   **Naikkan `VERSION`** setiap kali daftar `SHELL` berubah.
 - **Warna:** `--accent` untuk dekorasi, `--accent-strong` untuk teks dan tombol berteks
-  putih (kontras ≥ 4.5:1). Area sentuh tombol minimal 44×44 px.
+  putih (kontras ≥ 4.5:1). Touch target tombol minimal 44×44 px.
 - **WhatsApp:** tab WA dibuka *sebelum* `fetch` pesanan, karena browser memblokir
   `window.open()` yang dipanggil setelah `await`.
 
 ---
 
-## Tes
+## Testing
 
 ```bash
 cd backend
@@ -208,14 +208,14 @@ go vet ./...
 go test ./...
 ```
 
-Tes mencakup: total & ongkir, reservasi stok (termasuk pesanan bersamaan), pembatalan &
+Tes mencakup: total & ongkir, stock reservation (termasuk pesanan bersamaan), pembatalan &
 pengembalian stok, auto-cancel, validasi pesanan & produk, login/lockout/ganti password,
-CSRF & sesi admin, unggah foto (resize, rotasi EXIF), tag OG, file tersembunyi, rate limit.
+CSRF & session admin, unggah foto (resize, rotasi EXIF), tag OG, file tersembunyi, rate limit.
 
 Frontend belum punya tes otomatis. Sebelum merge, cek manual di layar HP (±375px) dan
 desktop:
 
-- [ ] Halaman toko: filter (tombol **Filter** di HP), pencarian, keadaan kosong.
+- [ ] Halaman toko: filter (tombol **Filter** di HP), pencarian, empty state.
 - [ ] Detail produk → pilih varian → keranjang → form pesan → WhatsApp terbuka.
 - [ ] Form pesan kosong menampilkan error di bawah kolomnya.
 - [ ] Wishlist → **Simpan ke WhatsApp** → link dibuka di browser lain.
@@ -230,15 +230,15 @@ Panduan lengkap (VPS + Caddy dengan HTTPS otomatis, atau Docker) ada di
 [deploy/DEPLOY.md](../deploy/DEPLOY.md). Singkatnya:
 
 - Build: `CGO_ENABLED=0 go build ./cmd/server` menghasilkan satu file binary tanpa
-  dependensi C.
+  dependency C.
 - Isi `PUBLIC_URL`, `TRUST_PROXY=1` (bila di belakang proxy), dan `ADMIN_PASSWORD` untuk
   jalan pertama.
-- Folder `DATA_DIR` harus persisten (volume), karena di sanalah database dan foto berada.
+- Folder `DATA_DIR` harus persistent (volume), karena di sanalah database dan foto berada.
 - Setelah online: isi nomor WA, alamat, dan info rekening di admin → Pengaturan.
 
 ---
 
-## Alur kerja git
+## Git workflow
 
 - `main` selalu dalam kondisi bisa di-deploy.
 - Buat branch per pekerjaan (`feat/...`, `fix/...`), lalu buka pull request ke `main`.
