@@ -139,6 +139,7 @@ type Order struct {
 	PaymentMethod  string      `json:"payment_method"`
 	Status         string      `json:"status"`
 	CancelReason   string      `json:"-"` // why it was cancelled; admin only
+	ClientKey      string      `json:"-"` // random, from the browser: the same key is the same order sent again
 	CreatedAt      time.Time   `json:"created_at"`
 	UpdatedAt      time.Time   `json:"updated_at"`
 }

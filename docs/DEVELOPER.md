@@ -162,7 +162,7 @@ Tidak ada endpoint publik untuk membaca pesanan; pesanan hanya terlihat di admin
   tidak bisa dihapus; brand bisa, dengan memindahkan produknya ke brand lain (`move_to`).
   Slug `semua` dan `promo` dicadangkan untuk filter toko.
 - **Tugas latar** (`runJobs` di `main.go`): setiap 10 menit membatalkan pesanan `menunggu`
-  yang lebih dari 24 jam; sekali sehari backup ke `data/backups/`.
+  yang lebih dari 36 jam (batas bayar di tagihan 24 jam); sekali sehari backup ke `data/backups/`.
 - **Admin:** password bcrypt; token sesi disimpan sebagai hash SHA-256, berlaku 7 hari;
   token CSRF per sesi di setiap form POST; pemeriksaan Origin; login diblokir 15 menit
   setelah 5 kali gagal. Semua halaman admin dikirim dengan `Cache-Control: no-store`.

@@ -302,6 +302,50 @@ func TestCreate_ArchivedProductRejected(t *testing.T) {
 	}
 }
 
+type brokenProducts struct{ repository.ProductRepository }
+
+func (brokenProducts) FindByID(int) (*domain.Product, error) {
+	return nil, errors.New("disk I/O error")
+}
+
+func TestCreate_DatabaseErrorIsNotAMissingProduct(t *testing.T) {
+	req := newFixture(t).request(t)
+	_, err := NewOrderService(nil, brokenProducts{}, nil).Create(req)
+	var de *domain.Error
+	if err == nil || errors.As(err, &de) {
+		t.Fatalf("err = %v, want an internal error", err)
+	}
+}
+
+func TestCreate_SameClientKeyIsOneOrder(t *testing.T) {
+	f := newFixture(t)
+	req := f.request(t)
+	v := req.Items[0].VariantID
+	req.Items = req.Items[:1]
+	req.Items[0].Qty = f.stock(t, 1, v) // the last ones: a second order would not fit
+	req.ClientKey = "0123456789abcdef0123456789abcdef"
+
+	first, err := f.orders.Create(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := f.orders.Create(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.ID != first.ID || len(again.Items) != 1 || again.Total != first.Total {
+		t.Errorf("again = %+v, want order %d", again, first.ID)
+	}
+	if s := f.stock(t, 1, v); s != 0 {
+		t.Errorf("stock = %d, want 0", s)
+	}
+
+	req.ClientKey = "short"
+	if _, err := f.orders.Create(req); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Errorf("bad key: err = %v", err)
+	}
+}
+
 func TestPickupAllowsEmptyAddress(t *testing.T) {
 	f := newFixture(t)
 	req := f.request(t)
@@ -469,8 +513,12 @@ func TestCancelExpired(t *testing.T) {
 	if n, err := f.orders.CancelExpired(time.Now()); err != nil || n != 0 {
 		t.Fatalf("now: n=%d err=%v", n, err)
 	}
-	// 25 hours later only the pending order is cancelled.
-	n, err := f.orders.CancelExpired(time.Now().Add(25 * time.Hour))
+	// At 25 hours the payment deadline has passed, but the owner may still confirm.
+	if n, err := f.orders.CancelExpired(time.Now().Add(25 * time.Hour)); err != nil || n != 0 {
+		t.Fatalf("25h: n=%d err=%v", n, err)
+	}
+	// 37 hours later only the pending order is cancelled.
+	n, err := f.orders.CancelExpired(time.Now().Add(37 * time.Hour))
 	if err != nil || n != 1 {
 		t.Fatalf("later: n=%d err=%v", n, err)
 	}

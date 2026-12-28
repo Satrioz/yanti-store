@@ -61,7 +61,7 @@ Semua dari HP, lewat panel admin:
   Cari lewat nama, nomor WA, nomor pesanan, atau produk; saring menurut waktu, bayar, dan kirim.
 - 📁 **Riwayat per bulan**: lihat omzet tiap bulan dan unduh pesanannya sebagai CSV untuk Excel.
   Pesanan percobaan bisa dihapus semua dari Pengaturan (database dicadangkan dulu).
-  Pesanan yang tidak dikonfirmasi dalam 24 jam **batal otomatis** dan stoknya kembali.
+  Pesanan yang tidak dikonfirmasi dalam 36 jam **batal otomatis** dan stoknya kembali.
 - 👗 **Produk**: tambah dan ubah produk, unggah foto, atur stok tiap warna & ukuran.
 - 🏷️ **Brand & Kategori**: brand baru cukup diketik saat menambah produk. Nama, warna label,
   dan kategori bisa dirapikan di satu halaman.

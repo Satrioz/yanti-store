@@ -203,6 +203,40 @@ func TestCreateProductWithPhoto(t *testing.T) {
 	}
 }
 
+func TestRejectedPhotoSavesNothing(t *testing.T) {
+	e := newEnv(t)
+	csrf := e.login(t)
+	before, _ := e.products.List(true)
+	old := before[0]
+
+	for _, path := range []string{"/admin/products/new", "/admin/products/" + strconv.Itoa(old.ID)} {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		for k, v := range map[string]string{
+			"csrf": csrf, "name": "Nama Baru", "price": "1000", "type": old.Type, "category": old.Category,
+			"brand": old.Brand, "v_id": "", "v_color": "", "v_size": "", "v_stock": "1",
+		} {
+			mw.WriteField(k, v)
+		}
+		fw, _ := mw.CreateFormFile("photo", "foto.jpg")
+		fw.Write([]byte("bukan foto"))
+		mw.Close()
+		res, err := e.client.Post(e.srv.URL+path, mw.FormDataContentType(), &body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(page), "Nama Baru") {
+			t.Errorf("%s: status %d, want 422 with the typed values", path, res.StatusCode)
+		}
+	}
+	after, _ := e.products.List(true)
+	if len(after) != len(before) || after[0].Name != old.Name {
+		t.Errorf("product saved despite the rejected photo")
+	}
+}
+
 func TestOrderStatusFlow(t *testing.T) {
 	e := newEnv(t)
 	csrf := e.login(t)

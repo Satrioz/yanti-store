@@ -48,7 +48,7 @@
       <h3 class="step">2. {{if $pay}}Setelah uang masuk{{else if eq $o.Status "menunggu"}}Setelah pelanggan setuju{{else if eq $o.Status "dikonfirmasi"}}Setelah barang siap{{else}}Setelah barang diterima{{end}}</h3>
       {{if $pay}}<p class="small">Cek dulu di rekening atau QRIS Anda, jangan hanya dari foto bukti transfer.</p>{{end}}
       {{if eq $o.Status "menunggu"}}
-      <p class="muted small">Stok sedang ditahan untuk pesanan ini. Jika tidak dikonfirmasi,
+      <p class="muted small">Stok sedang ditahan untuk pesanan ini.{{if and $pay (ne $o.DeliveryMethod "luar")}} Batas bayar di tagihan: {{payBy $o.CreatedAt}} WIB.{{end}} Jika tidak dikonfirmasi,
         pesanan batal otomatis pada <strong>{{expiresAt $o.CreatedAt}} WIB</strong>.</p>
       {{end}}
       <div class="actions actions--stack">

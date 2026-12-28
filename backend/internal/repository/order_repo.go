@@ -17,6 +17,7 @@ type OrderRepository interface {
 	// transaction. If any variant lacks stock, nothing is stored and an
 	// error wrapping domain.ErrInsufficientStock is returned.
 	// Items must not repeat a variant (merge them first).
+	// If o.ClientKey was stored before, that order is returned instead.
 	Create(o *domain.Order) (*domain.Order, error)
 	FindByID(id int) (*domain.Order, error)
 	// List returns matching orders, newest first; limit -1 means all.
@@ -54,6 +55,18 @@ func (r *sqlOrderRepo) Create(o *domain.Order) (*domain.Order, error) {
 	}
 	defer tx.Rollback()
 
+	if o.ClientKey != "" {
+		var id int
+		err := tx.QueryRow(`SELECT id FROM orders WHERE client_key = ?`, o.ClientKey).Scan(&id)
+		if err == nil {
+			tx.Rollback() // frees the only connection for FindByID
+			return r.FindByID(id)
+		}
+		if err != sql.ErrNoRows {
+			return nil, fmt.Errorf("find client key: %w", err)
+		}
+	}
+
 	for _, it := range o.Items {
 		res, err := tx.Exec(`UPDATE product_variants SET stock = stock - ?
 			WHERE id = ? AND product_id = ? AND stock >= ?`, it.Qty, it.VariantID, it.ProductID, it.Qty)
@@ -79,10 +92,10 @@ func (r *sqlOrderRepo) Create(o *domain.Order) (*domain.Order, error) {
 	o.Status = domain.StatusPending
 	o.CreatedAt, o.UpdatedAt = now, now
 	res, err := tx.Exec(`INSERT INTO orders (customer_name, customer_phone, address, note,
-		delivery_method, zone_name, location, payment_method, subtotal, shipping_fee, total, status, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		delivery_method, zone_name, location, payment_method, subtotal, shipping_fee, total, status, client_key, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		o.CustomerName, o.CustomerPhone, o.Address, o.Note, o.DeliveryMethod, o.ZoneName, o.Location,
-		o.PaymentMethod, o.Subtotal, o.ShippingFee, o.Total, o.Status, now.Unix(), now.Unix())
+		o.PaymentMethod, o.Subtotal, o.ShippingFee, o.Total, o.Status, o.ClientKey, now.Unix(), now.Unix())
 	if err != nil {
 		return nil, fmt.Errorf("insert order: %w", err)
 	}

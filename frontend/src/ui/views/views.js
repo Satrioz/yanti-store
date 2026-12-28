@@ -768,6 +768,9 @@ const OrderView = (() => {
       SuccessView.open(result.order, result.waUrl, result.waOpened);
     } else {
       UIUtils.showToast(`❌ Gagal mengirim pesanan: ${result.message}`);
+      // Pesanan mungkin sudah tersimpan dan menahan stoknya sendiri: jangan ubah
+      // keranjang, supaya kiriman ulangnya tetap sama.
+      if (result.unsure) return;
       // Stok di server bisa berubah: muat ulang agar keranjang ikut menyesuaikan.
       ProductService.init()
         .then(() => {

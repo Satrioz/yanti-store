@@ -144,12 +144,17 @@ func paymentRequest(o *domain.Order, info domain.StoreSettings) string {
 	return fmt.Sprintf("*Pembayaran: %s*\nJumlah: %s\n%s\n\n"+
 		"Mohon bayar sebelum %s WIB, lalu kirim bukti pembayarannya di chat ini. "+
 		"Pesanan kami proses setelah pembayaran diterima.",
-		domain.PaymentLabel(o.PaymentMethod), domain.FormatRupiah(o.Total), account, expiresAt(o.CreatedAt))
+		domain.PaymentLabel(o.PaymentMethod), domain.FormatRupiah(o.Total), account, payBy(o.CreatedAt))
 }
 
+// payBy is the payment deadline told to the customer.
+func payBy(created time.Time) string { return deadline(created, service.PaymentTTL) }
+
 // expiresAt is when an unconfirmed order is cancelled automatically.
-func expiresAt(created time.Time) string {
-	return created.Add(service.PendingOrderTTL).In(domain.WIB).Format("02/01 15:04")
+func expiresAt(created time.Time) string { return deadline(created, service.PendingOrderTTL) }
+
+func deadline(created time.Time, ttl time.Duration) string {
+	return created.Add(ttl).In(domain.WIB).Format("02/01 15:04")
 }
 
 // orderStatusLabel is StatusLabel, but says what a pending order waits for.

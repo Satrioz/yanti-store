@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -23,11 +24,18 @@ const (
 	// MaxOrderList is how many orders the admin list shows at once.
 	MaxOrderList = 200
 
-	// PendingOrderTTL is how long an unconfirmed order holds stock.
-	PendingOrderTTL = 24 * time.Hour
+	// PaymentTTL is the payment deadline written on the bill.
+	PaymentTTL = 24 * time.Hour
+
+	// PendingOrderTTL is how long an unconfirmed order holds stock. It is longer
+	// than PaymentTTL, so the owner has time to see a last-minute payment.
+	PendingOrderTTL = PaymentTTL + 12*time.Hour
 )
 
-var phonePattern = regexp.MustCompile(`^\d{8,15}$`)
+var (
+	phonePattern     = regexp.MustCompile(`^\d{8,15}$`)
+	clientKeyPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
+)
 
 // CreateOrderRequest is the input DTO from the HTTP handler.
 type CreateOrderRequest struct {
@@ -40,6 +48,7 @@ type CreateOrderRequest struct {
 	ZoneID         int                `json:"zone_id"`         // required for "antar"
 	Location       string             `json:"location"`        // see domain.Order.Location
 	PaymentMethod  string             `json:"payment_method"`  // cod | transfer
+	ClientKey      string             `json:"client_key"`      // see domain.Order.ClientKey
 }
 
 // OrderItemRequest is one line item inside CreateOrderRequest.
@@ -95,6 +104,7 @@ func (s *orderService) Create(req CreateOrderRequest) (*domain.Order, error) {
 		DeliveryMethod: req.DeliveryMethod,
 		Location:       req.Location,
 		PaymentMethod:  req.PaymentMethod,
+		ClientKey:      req.ClientKey,
 	}
 
 	// ── Shipping ──────────────────────────────────────────────────────
@@ -110,6 +120,9 @@ func (s *orderService) Create(req CreateOrderRequest) (*domain.Order, error) {
 	index := map[int]int{} // variant ID → position in order.Items
 	for _, item := range req.Items {
 		product, err := s.products.FindByID(item.ProductID)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return nil, fmt.Errorf("order service - find product: %w", err)
+		}
 		if err != nil || !product.Active {
 			return nil, invalid("produk %d tidak tersedia", item.ProductID)
 		}
@@ -257,6 +270,8 @@ func validateRequest(req CreateOrderRequest) error {
 		return invalid("metode pembayaran tidak dikenal")
 	case req.PaymentMethod == domain.PaymentCOD && req.DeliveryMethod == domain.DeliveryOutside:
 		return invalid("COD hanya untuk ambil di toko atau antar di sekitar toko")
+	case req.ClientKey != "" && !clientKeyPattern.MatchString(req.ClientKey):
+		return invalid("kode pesanan tidak valid")
 	case len(req.Items) == 0:
 		return invalid("pesanan harus berisi minimal 1 produk")
 	case len(req.Items) > MaxItemsPerOrder:

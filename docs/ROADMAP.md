@@ -167,7 +167,7 @@ manual mulai merepotkan, karena ada biaya per transaksi dan perlu verifikasi usa
 - Buat transaksi saat pesanan `transfer` dibuat; tampilkan QR di modal sukses.
 - Webhook `POST /api/v1/payments/webhook`: **verifikasi signature**, idempotent
   (notifikasi bisa datang berkali-kali), cocokkan nominal dengan `orders.total`.
-- Auto-cancel 24 jam tetap berlaku untuk yang belum dibayar.
+- Auto-cancel 36 jam tetap berlaku untuk yang belum dibayar.
 
 **Selesai bila:** bayar QRIS di sandbox mengubah status pesanan otomatis; webhook palsu
 ditolak.
