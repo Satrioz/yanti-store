@@ -244,5 +244,6 @@ Panduan lengkap (VPS + Caddy dengan HTTPS otomatis, atau Docker) ada di
 
 - `main` selalu dalam kondisi bisa di-deploy.
 - Buat branch per pekerjaan (`feat/...`, `fix/...`), lalu buka pull request ke `main`.
-- Sebelum PR: `gofmt`, `go vet`, `go test` hijau, dan checklist manual di atas sudah dicek.
+- Sebelum PR: `gofmt`, `go vet`, `go test` hijau, dan checklist manual di atas sudah dicek. Tiga yang pertama
+  juga dicek otomatis oleh CI (`.github/workflows/ci.yml`).
 - Jangan commit isi `backend/data/` atau file `.db`: di dalamnya ada data pelanggan.
