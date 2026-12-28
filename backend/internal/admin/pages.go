@@ -189,6 +189,7 @@ func (h *Handler) orderDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	h.render(w, r, "order", pageData{Title: fmt.Sprintf("Pesanan #%d", o.ID), Nav: "orders", Data: map[string]any{
 		"Order": o,
+		"Phone": o.CustomerPhone,
 		"Chat":  orderChat(o, info.StoreSettings),
 		"NoBankInfo": o.Status == domain.StatusPending && o.PaymentMethod == domain.PaymentTransfer &&
 			info.BankInfo == "",
@@ -382,14 +383,25 @@ func (h *Handler) productSave(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Validate the photo before saving anything.
-	file, _, ferr := r.FormFile("photo")
-	if ferr == nil {
+	// Process the photo first: a rejected one must leave the product unchanged.
+	var full, thumb string
+	if file, _, ferr := r.FormFile("photo"); ferr == nil {
 		defer file.Close()
+		var err error
+		if full, thumb, err = h.images.Save(id, file); err != nil {
+			msg := userError(err)
+			if msg == "" {
+				h.serverError(w, err)
+				return
+			}
+			h.renderProductForm(w, r, p, isNew, msg)
+			return
+		}
 	}
 
 	savedID, err := h.products.Save(p)
 	if err != nil {
+		h.images.Delete(full, thumb)
 		msg := userError(err)
 		if msg == "" {
 			h.serverError(w, err)
@@ -400,19 +412,9 @@ func (h *Handler) productSave(w http.ResponseWriter, r *http.Request) {
 	}
 
 	switch {
-	case ferr == nil:
-		full, thumb, err := h.images.Save(savedID, file)
-		if err != nil {
-			p.ID = savedID
-			msg := userError(err)
-			if msg == "" {
-				h.serverError(w, err)
-				return
-			}
-			back(w, r, fmt.Sprintf("/admin/products/%d", savedID), err, "")
-			return
-		}
+	case full != "":
 		if err := h.products.SetImage(savedID, full, thumb); err != nil {
+			h.images.Delete(full, thumb)
 			h.serverError(w, err)
 			return
 		}

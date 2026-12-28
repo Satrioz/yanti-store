@@ -27,6 +27,19 @@ const OrderService = (() => {
     return { valid: true, message: "" };
   }
 
+  // Kode pesanan yang belum pasti tersimpan. Selama isinya sama, kiriman ulang
+  // memakai kode yang sama supaya server tidak mencatat pesanan dua kali.
+  let _pending = { body: "", key: "" };
+
+  function _clientKey(body) {
+    if (_pending.body !== body) {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      const key = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      _pending = { body, key };
+    }
+    return _pending.key;
+  }
+
   /**
    * Simpan pesanan ke server, lalu buka WhatsApp toko berisi detail pesanan.
    *
@@ -35,41 +48,44 @@ const OrderService = (() => {
    * setelah await.
    *
    * @returns {Promise<{success: true, order: object, waUrl: string, waOpened: boolean}
-   *                  | {success: false, message: string}>}
+   *                  | {success: false, message: string, unsure: boolean}>}
+   *   unsure = tidak ada jawaban, jadi pesanan mungkin sudah tersimpan.
    */
   async function submit(order) {
     const waWin = window.open("", "_blank");
+    const payload = {
+      customer_name: order.customerName,
+      customer_phone: order.customerPhone,
+      address: order.address,
+      note: order.note,
+      delivery_method: order.deliveryMethod,
+      zone_id: order.zoneId,
+      location: order.location,
+      payment_method: order.paymentMethod,
+      items: order.items.map((i) => ({
+        product_id: i.id,
+        variant_id: i.variantId,
+        qty: i.qty,
+      })),
+    };
 
     let saved;
     try {
       const raw = await apiFetch("/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customer_name: order.customerName,
-          customer_phone: order.customerPhone,
-          address: order.address,
-          note: order.note,
-          delivery_method: order.deliveryMethod,
-          zone_id: order.zoneId,
-          location: order.location,
-          payment_method: order.paymentMethod,
-          items: order.items.map((i) => ({
-            product_id: i.id,
-            variant_id: i.variantId,
-            qty: i.qty,
-          })),
-        }),
+        body: JSON.stringify({ ...payload, client_key: _clientKey(JSON.stringify(payload)) }),
       });
+      _pending = { body: "", key: "" };
       saved = createOrderFromApi(raw);
     } catch (err) {
       console.error("Order API error:", err);
       waWin?.close();
-      const message =
-        err.name === "AbortError" || err instanceof TypeError
-          ? "Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi."
-          : err.message;
-      return { success: false, message };
+      const unsure = err.name === "AbortError" || err instanceof TypeError;
+      const message = unsure
+        ? "Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi."
+        : err.message;
+      return { success: false, message, unsure };
     }
 
     const waUrl = StoreService.waLink(buildWAMessage(saved));

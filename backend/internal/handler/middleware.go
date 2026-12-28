@@ -121,3 +121,12 @@ func (l *RateLimiter) Allow(key string) bool {
 	w.count++
 	return w.count <= l.limit
 }
+
+// Refund takes back one event that Allow recorded.
+func (l *RateLimiter) Refund(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if w := l.hits[key]; w != nil && w.count > 0 {
+		w.count--
+	}
+}

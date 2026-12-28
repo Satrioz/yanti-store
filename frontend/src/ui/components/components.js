@@ -129,7 +129,7 @@ const Components = (() => {
           ${product.badge ? `<span class="product-card__badge" style="position:static;display:inline-block;margin-right:6px">${esc(product.badge)}</span>` : ""}
           ${_brandTag(product)}
         </div>
-        <h2 class="pmodal__name">${esc(product.name)}</h2>
+        <h2 class="pmodal__name" id="pmodal-name">${esc(product.name)}</h2>
         <p class="pmodal__price">${formatRp(product.price)}</p>
         <div id="pmodal-stock">${stockBadge(product.stock)}</div>
         <p class="pmodal__desc">${esc(product.desc)}</p>
@@ -154,7 +154,7 @@ const Components = (() => {
     return `<div class="cart-empty">
       <div class="cart-empty__icon">🛒</div>
       <p class="cart-empty__text">Keranjang masih kosong</p>
-      <p class="cart-empty__sub">Tambahkan produk favoritmu!</p>
+      <p class="cart-empty__sub">Tambahkan produk yang Anda suka.</p>
     </div>`;
   }
 
@@ -261,15 +261,15 @@ const Components = (() => {
         : "";
     const waNote = waOpened
       ? `📲 WhatsApp toko sudah dibuka di tab baru. Tekan <strong>Kirim</strong> di sana
-         agar pesananmu sampai ke penjual.`
+         agar pesanan Anda sampai ke penjual.`
       : `⚠️ WhatsApp belum terbuka otomatis. Tekan tombol di bawah lalu
          <strong>Kirim</strong> pesannya ke penjual.`;
     return `
       <div class="order-success">
         <div class="order-success__icon">🎉</div>
-        <h2 class="order-success__title">Pesanan #${order.id} Tersimpan!</h2>
+        <h2 class="order-success__title" id="success-title">Pesanan #${order.id} Tersimpan!</h2>
         <p class="order-success__sub">Terima kasih <strong>${esc(order.customerName)}</strong>!<br/>
-          Pesananmu akan segera kami proses.</p>
+          Pesanan Anda akan segera kami proses.</p>
         <div class="order-success__summary">
           ${_orderLines(order.items, "order-success__item")}
           ${order.shippingFee ? `<div class="order-success__item"><span>Ongkir${order.zoneName ? ` (${esc(order.zoneName)})` : ""}</span><span>${formatRp(order.shippingFee)}</span></div>` : ""}

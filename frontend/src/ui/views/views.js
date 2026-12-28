@@ -395,7 +395,8 @@ const CartView = (() => {
       none ? "Belum ada yang dipilih" : `Total ${items.length} produk dipilih`,
     );
     UIUtils.setText("cart-total", UIUtils.formatRp(total));
-    // Tombol "Lanjut Pesan" baru muncul setelah ada yang dicentang.
+    // Total dan tombol "Lanjut Pesan" baru muncul setelah ada yang dicentang.
+    UIUtils.toggleHidden("cart-total", none);
     UIUtils.toggleHidden("cart-order-btn", none);
   }
 
@@ -407,22 +408,17 @@ const CartView = (() => {
   }
 
   function open() {
-    document.getElementById("cart-sidebar")?.classList.add("open");
+    UIUtils.openModal("cart-sidebar");
     document.getElementById("cart-overlay")?.classList.add("open");
-    document.body.style.overflow = "hidden";
   }
 
   function close() {
-    document.getElementById("cart-sidebar")?.classList.remove("open");
+    UIUtils.closeModal("cart-sidebar");
     document.getElementById("cart-overlay")?.classList.remove("open");
-    document.body.style.overflow = "";
   }
 
   function isOpen() {
-    return (
-      document.getElementById("cart-sidebar")?.classList.contains("open") ??
-      false
-    );
+    return UIUtils.isModalOpen("cart-sidebar");
   }
 
   function toggleSelect(key, checked) {
@@ -529,6 +525,7 @@ const OrderView = (() => {
     CartView.close();
     _renderZones();
     refresh();
+    _setSubmitError("");
     UIUtils.openModal(ID);
   }
 
@@ -705,6 +702,12 @@ const OrderView = (() => {
     }),
   );
 
+  /** Pesan gagal kirim, tetap tampil di atas tombol pesan sampai dicoba lagi. */
+  function _setSubmitError(message) {
+    UIUtils.setText("order-submit-error", message);
+    UIUtils.toggleHidden("order-submit-error", !message);
+  }
+
   let _submitting = false;
 
   async function submit() {
@@ -718,6 +721,7 @@ const OrderView = (() => {
     };
     if (!formData.shipped) formData.address = "";
     _clearErrors();
+    _setSubmitError("");
     const { valid, message, field } = OrderService.validate(formData);
     if (!valid) {
       _showError(field, message);
@@ -767,7 +771,10 @@ const OrderView = (() => {
       _geo = null;
       SuccessView.open(result.order, result.waUrl, result.waOpened);
     } else {
-      UIUtils.showToast(`❌ Gagal mengirim pesanan: ${result.message}`);
+      _setSubmitError(`Pesanan belum terkirim. ${result.message}`);
+      // Pesanan mungkin sudah tersimpan dan menahan stoknya sendiri: jangan ubah
+      // keranjang, supaya kiriman ulangnya tetap sama.
+      if (result.unsure) return;
       // Stok di server bisa berubah: muat ulang agar keranjang ikut menyesuaikan.
       ProductService.init()
         .then(() => {
@@ -841,22 +848,17 @@ const WishlistView = (() => {
   }
 
   function open() {
-    document.getElementById("wishlist-sidebar")?.classList.add("open");
+    UIUtils.openModal("wishlist-sidebar");
     document.getElementById("wishlist-overlay")?.classList.add("open");
-    document.body.style.overflow = "hidden";
   }
 
   function close() {
-    document.getElementById("wishlist-sidebar")?.classList.remove("open");
+    UIUtils.closeModal("wishlist-sidebar");
     document.getElementById("wishlist-overlay")?.classList.remove("open");
-    document.body.style.overflow = "";
   }
 
   function isOpen() {
-    return (
-      document.getElementById("wishlist-sidebar")?.classList.contains("open") ??
-      false
-    );
+    return UIUtils.isModalOpen("wishlist-sidebar");
   }
 
   function toggle(productId) {

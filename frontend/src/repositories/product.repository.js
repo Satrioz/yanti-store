@@ -13,8 +13,9 @@ async function apiFetch(endpoint, options = {}) {
     let json = null;
     try {
       json = await res.json();
-    } catch {
-      /* body bukan JSON */
+    } catch (err) {
+      // Body bukan JSON: lanjut. Selain itu koneksi putus di tengah jawaban.
+      if (!(err instanceof SyntaxError)) throw err;
     }
     if (!res.ok || !json?.success) {
       throw new Error(json?.error || `Server error ${res.status}`);

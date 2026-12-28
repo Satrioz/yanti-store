@@ -22,7 +22,7 @@ Ubah status di file ini dalam PR yang sama dengan pekerjaannya.
 | 10 | [Pembayaran QRIS otomatis](#10-pembayaran-qris-otomatis) | v0.4 | L | ⬜ |
 | 11 | [Akun staf admin](#11-akun-staf-admin) | v0.4 | M | ⬜ |
 | 12 | [Coba warna lipstik (kamera)](#12-coba-warna-lipstik-kamera) | Nanti | L | ⬜ |
-| — | [Utang teknis kecil](#utang-teknis-kecil) | Kapan saja | S | ⬜ |
+| — | [Technical debt](#technical-debt) | Kapan saja | S | ⬜ |
 
 ---
 
@@ -104,14 +104,14 @@ detik; Telegram mati tidak mengganggu pembuatan pesanan.
 ### 6. Beberapa foto per produk
 **Tujuan:** pembeli bisa melihat depan/belakang/detail bahan.
 
-- Migrasi `0002_product_images.sql`: tabel `product_images(id, product_id FK cascade,
+- Migration `0002_product_images.sql`: tabel `product_images(id, product_id FK cascade,
   image, thumb, sort_order)`. Pindahkan isi `products.image/thumb` ke tabel baru;
   kolom lama tetap ada sebagai foto utama (urutan pertama) supaya OG & thumbnail tidak
   berubah.
 - Admin (`templates/product.html`): unggah beberapa file (`multiple`), urutkan (naik/turun),
   hapus satu-satu. Batas mis. 6 foto per produk.
 - API: `images: [{image, thumb}]` di produk.
-- Toko: galeri geser (scroll-snap CSS, tanpa library) di modal produk, titik penanda
+- Toko: swipe gallery (scroll-snap CSS, tanpa library) di modal produk, titik penanda
   halaman, gambar selain yang pertama `loading="lazy"`.
 
 **Selesai bila:** produk dengan 3 foto bisa digeser di HP; produk lama tetap tampil normal.
@@ -119,7 +119,7 @@ detik; Telegram mati tidak mengganggu pembuatan pesanan.
 ### 7. Harga coret / promo
 **Tujuan:** menampilkan diskon dengan jelas tanpa mengubah cara pesan.
 
-- Migrasi: `products.compare_price INTEGER NULL` (harga sebelum diskon).
+- Migration: `products.compare_price INTEGER NULL` (harga sebelum diskon).
   Validasi di `product_service.go`: kosong, atau lebih besar dari `price`.
 - Toko: harga lama dicoret di kartu, list, dan modal, plus label "Hemat 20%".
   Filter/urutan tetap memakai `price`.
@@ -146,7 +146,7 @@ detik; Telegram mati tidak mengganggu pembuatan pesanan.
 **Tujuan:** pembeli bisa melihat status pesanannya sendiri tanpa menanyakan lewat WA.
 
 - Sengaja tidak ada lookup pesanan publik berdasarkan ID atau nomor HP (data pribadi).
-  Pakai token acak: kolom `orders.public_token` (≥ 128 bit, `crypto/rand`), dibuat saat
+  Pakai random token: kolom `orders.public_token` (≥ 128 bit, `crypto/rand`), dibuat saat
   pesanan dibuat.
 - Halaman `GET /pesanan/{token}` (server-rendered): status, daftar barang, total, cara
   kirim. **Tanpa** alamat lengkap dan nomor HP. Header `Cache-Control: no-store` dan
@@ -162,12 +162,12 @@ detik; Telegram mati tidak mengganggu pembuatan pesanan.
 manual mulai merepotkan, karena ada biaya per transaksi dan perlu verifikasi usaha.
 
 - Pilih penyedia (Midtrans / Xendit); simpan server key di env, bukan di database.
-- Status baru `dibayar` di antara `menunggu` dan `dikonfirmasi`, lewat migrasi dan tabel
-  transisi di `domain/order.go`.
+- Status baru `dibayar` di antara `menunggu` dan `dikonfirmasi`, lewat migration dan transition
+  table di `domain/order.go`.
 - Buat transaksi saat pesanan `transfer` dibuat; tampilkan QR di modal sukses.
 - Webhook `POST /api/v1/payments/webhook`: **verifikasi signature**, idempotent
   (notifikasi bisa datang berkali-kali), cocokkan nominal dengan `orders.total`.
-- Auto-cancel 24 jam tetap berlaku untuk yang belum dibayar.
+- Auto-cancel 36 jam tetap berlaku untuk yang belum dibayar.
 
 **Selesai bila:** bayar QRIS di sandbox mengubah status pesanan otomatis; webhook palsu
 ditolak.
@@ -178,7 +178,7 @@ ditolak.
 - Kolom `admins.role`: `pemilik` / `staf`. Staf boleh mengelola pesanan & stok; **tidak**
   boleh Pengaturan, ganti info rekening, atau mengelola akun.
 - Halaman admin → Pengaturan → Akun: tambah/nonaktifkan staf, reset password.
-- Cek peran di middleware `authed` per route, bukan hanya menyembunyikan menu.
+- Cek role di middleware `authed` per route, bukan hanya menyembunyikan menu.
 
 **Selesai bila:** staf yang membuka `/admin/settings` langsung mendapat 403.
 
@@ -202,14 +202,14 @@ error.
 
 ---
 
-## Utang teknis kecil
+## Technical debt
 
 - [ ] **`.gitattributes`** (`* text=auto eol=lf`) supaya peringatan LF/CRLF di Windows hilang.
 - [ ] **Origin wajib di POST `/admin/login`** (saat ini boleh kosong); temuan kecil dari
-      review keamanan.
+      security review.
 - [ ] **Filter & pencarian di server** bila produk lebih dari ±300. Sekarang semua produk dikirim
       sekali, lalu disaring di browser (`ProductService.getFiltered`).
-- [ ] **Gambar responsif** (`srcset` thumbnail/besar) di kartu produk, supaya HP tidak
+- [ ] **Responsive image** (`srcset` thumbnail/besar) di kartu produk, supaya HP tidak
       mengunduh 1200px.
-- [ ] **Hapus file foto yatim** di `data/uploads/` (tidak dirujuk produk mana pun) lewat
+- [ ] **Hapus orphan file foto** di `data/uploads/` (tidak dirujuk produk mana pun) lewat
       `runJobs` mingguan.

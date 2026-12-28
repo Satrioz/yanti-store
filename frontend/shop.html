@@ -170,6 +170,7 @@
           <select
             class="sort-select"
             id="sort-select"
+            aria-label="Urutkan produk"
             onchange="FilterView.setSort(this.value)"
           ></select>
           <div id="view-toggle-wrap"></div>
@@ -214,9 +215,9 @@
       id="cart-overlay"
       onclick="CartView.close()"
     ></div>
-    <aside class="cart-sidebar" id="cart-sidebar">
+    <aside class="cart-sidebar" id="cart-sidebar" role="dialog" aria-modal="true" aria-labelledby="cart-title" tabindex="-1">
       <div class="cart-sidebar__header">
-        <h3 class="cart-sidebar__title">🛍️ Keranjang</h3>
+        <h3 class="cart-sidebar__title" id="cart-title">🛍️ Keranjang</h3>
         <button class="cart-sidebar__close" onclick="CartView.close()" aria-label="Tutup keranjang">
           ✕
         </button>
@@ -239,14 +240,14 @@
     </aside>
 
     <!-- PRODUCT DETAIL MODAL -->
-    <div id="product-modal">
+    <div id="product-modal" role="dialog" aria-modal="true" aria-labelledby="pmodal-name" tabindex="-1">
       <div id="product-modal-content"></div>
     </div>
 
     <!-- ORDER MODAL -->
-    <div class="modal-overlay" id="order-modal" aria-modal="true" role="dialog">
+    <div class="modal-overlay" id="order-modal" aria-modal="true" role="dialog" aria-labelledby="order-title" tabindex="-1">
       <div class="modal-box">
-        <h3 class="modal-box__title">Detail Pesanan</h3>
+        <h3 class="modal-box__title" id="order-title">Detail Pesanan</h3>
         <p class="modal-box__sub">
           Isi data untuk konfirmasi pesanan via WhatsApp
         </p>
@@ -256,6 +257,7 @@
             class="form-input"
             id="order-name"
             type="text"
+            maxlength="100"
             placeholder="Contoh: Siti Aminah"
             autocomplete="name"
           />
@@ -345,11 +347,13 @@
             class="form-input"
             id="order-note"
             rows="2"
+            maxlength="500"
             placeholder="Permintaan khusus..."
           ></textarea>
         </div>
         <!-- Ringkasan di akhir: ongkir sudah sesuai pilihan di atas -->
         <div class="order-summary" id="order-summary" aria-live="polite"></div>
+        <p class="field-error hidden" id="order-submit-error" role="alert"></p>
         <div class="modal-actions">
           <button
             class="btn-primary btn-primary--green btn-primary--full"
@@ -369,6 +373,9 @@
       id="confirm-modal"
       aria-modal="true"
       role="dialog"
+      aria-labelledby="confirm-title"
+      aria-describedby="confirm-message"
+      tabindex="-1"
     >
       <div class="modal-box confirm-box">
         <div class="confirm-icon">🗑️</div>
@@ -395,6 +402,8 @@
       id="success-modal"
       aria-modal="true"
       role="dialog"
+      aria-labelledby="success-title"
+      tabindex="-1"
     >
       <div class="modal-box" id="success-modal-content"></div>
     </div>
@@ -405,9 +414,9 @@
       id="wishlist-overlay"
       onclick="WishlistView.close()"
     ></div>
-    <aside class="cart-sidebar" id="wishlist-sidebar">
+    <aside class="cart-sidebar" id="wishlist-sidebar" role="dialog" aria-modal="true" aria-labelledby="wishlist-title" tabindex="-1">
       <div class="cart-sidebar__header">
-        <h3 class="cart-sidebar__title">❤️ Wishlist</h3>
+        <h3 class="cart-sidebar__title" id="wishlist-title">❤️ Wishlist</h3>
         <button class="cart-sidebar__close" onclick="WishlistView.close()" aria-label="Tutup wishlist">
           ✕
         </button>

@@ -203,6 +203,40 @@ func TestCreateProductWithPhoto(t *testing.T) {
 	}
 }
 
+func TestRejectedPhotoSavesNothing(t *testing.T) {
+	e := newEnv(t)
+	csrf := e.login(t)
+	before, _ := e.products.List(true)
+	old := before[0]
+
+	for _, path := range []string{"/admin/products/new", "/admin/products/" + strconv.Itoa(old.ID)} {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		for k, v := range map[string]string{
+			"csrf": csrf, "name": "Nama Baru", "price": "1000", "type": old.Type, "category": old.Category,
+			"brand": old.Brand, "v_id": "", "v_color": "", "v_size": "", "v_stock": "1",
+		} {
+			mw.WriteField(k, v)
+		}
+		fw, _ := mw.CreateFormFile("photo", "foto.jpg")
+		fw.Write([]byte("bukan foto"))
+		mw.Close()
+		res, err := e.client.Post(e.srv.URL+path, mw.FormDataContentType(), &body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(page), "Nama Baru") {
+			t.Errorf("%s: status %d, want 422 with the typed values", path, res.StatusCode)
+		}
+	}
+	after, _ := e.products.List(true)
+	if len(after) != len(before) || after[0].Name != old.Name {
+		t.Errorf("product saved despite the rejected photo")
+	}
+}
+
 func TestOrderStatusFlow(t *testing.T) {
 	e := newEnv(t)
 	csrf := e.login(t)
@@ -219,11 +253,19 @@ func TestOrderStatusFlow(t *testing.T) {
 	if !strings.Contains(page, "Konfirmasi pesanan") || !strings.Contains(page, "wa.me/6281234567890") {
 		t.Error("order page missing confirm button or WA link")
 	}
+	if !strings.Contains(page, `data-chat>`) || strings.Count(page, `id="chat-link"`) != 1 {
+		t.Error("pending order must offer confirm-and-chat, with one chat link")
+	}
 
 	e.post(t, "/admin/orders/1/status", url.Values{"csrf": {csrf}, "status": {"dikonfirmasi"}})
 	got, _ := e.orders.GetByID(o.ID)
 	if got.Status != domain.StatusConfirmed {
 		t.Fatalf("status = %s", got.Status)
+	}
+	// admin.js opens the chat link of the page that follows the status change.
+	_, page = e.get(t, "/admin/orders/1?ok=status")
+	if strings.Count(page, `id="chat-link"`) != 1 || !strings.Contains(page, "sudah dikonfirmasi dan sedang kami siapkan") {
+		t.Error("confirmed order page has no matching chat link")
 	}
 	res := e.post(t, "/admin/orders/1/status", url.Values{"csrf": {csrf}, "status": {"selesai"}})
 	if !strings.Contains(res.Header.Get("Location"), "err=") {

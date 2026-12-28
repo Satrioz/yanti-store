@@ -173,6 +173,7 @@ a.card:hover { border-color: var(--blue); }
 .btn--sm { min-height: 38px; padding: 6px 12px; font-size: 0.88rem; }
 .btn--lg { min-height: 48px; padding: 10px 28px; }
 .btn--block { width: 100%; }
+.btn--second { margin-top: 8px; }
 .btn--icon { min-width: 44px; padding: 0; }
 .btn:disabled { opacity: 0.6; cursor: wait; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

@@ -71,13 +71,13 @@
         <div class="fade-in-up">
           <p class="hero__label">✨ Koleksi Terbaru</p>
           <h1 class="hero__title">
-            Fashion & Beauty<br /><span>Terbaik Untukmu</span>
+            Fashion & Beauty<br /><span>Terbaik untuk Anda</span>
           </h1>
           <p class="hero__desc">
             Koleksi muslim fashion
             <span data-brands="fashion" data-join="and">Rabbani & Nibras</span>,
             plus kosmetik halal
-            <span data-brands="beauty" data-join="and">Wardah</span> pilihan.
+            <span data-brands="beauty" data-join="and">Wardah</span>.
             Semua tersedia di Yanti Store, Lampung.
           </p>
           <div class="hero__actions">
@@ -99,7 +99,7 @@
             </div>
             <div class="hero__card">
               <span class="hero__card-emoji">🏷️</span>
-              <p class="hero__card-name">Brand Pilihan</p>
+              <p class="hero__card-name">Brand</p>
               <p class="hero__card-count" data-brands="semua">
                 Rabbani · Nibras · Wardah
               </p>
@@ -172,14 +172,12 @@
         <div class="section-divider"></div>
         <h2 class="about-section__title">Tentang Kami</h2>
         <p class="about-section__text">
-          Yanti Store berlokasi di Lampung Timur. Kami menghadirkan fashion
-          muslim, seperi
+          Yanti Store ada di Lampung Timur. Kami menjual fashion muslim seperti
           <strong data-brands="fashion" data-join="and"
             >Rabbani dan Nibras</strong
           >, serta kosmetik halal seperti
           <strong data-brands="beauty" data-join="and">Wardah</strong>.
-          Berbelanja mudah, langsung pesan via WhatsApp, dan kami antar ke
-          rumahmu.
+          Pesan lewat WhatsApp, lalu ambil di toko atau kami antar.
         </p>
         <div class="store-info" id="store-info">
           <p>📍 <span data-store="address">Lampung</span></p>
@@ -206,11 +204,11 @@
         <div class="stats-grid">
           <div>
             <p class="stat__number" id="stat-total">–</p>
-            <p class="stat__label">Produk Pilihan</p>
+            <p class="stat__label">Produk</p>
           </div>
           <div>
             <p class="stat__number" id="stat-brands">3</p>
-            <p class="stat__label">Brand Pilihan</p>
+            <p class="stat__label">Brand</p>
           </div>
           <div>
             <!-- Hanya tulis angka yang benar (mis. jumlah pelanggan asli). -->
@@ -248,9 +246,9 @@
       id="cart-overlay"
       onclick="CartView.close()"
     ></div>
-    <aside class="cart-sidebar" id="cart-sidebar">
+    <aside class="cart-sidebar" id="cart-sidebar" role="dialog" aria-modal="true" aria-labelledby="cart-title" tabindex="-1">
       <div class="cart-sidebar__header">
-        <h3 class="cart-sidebar__title">🛍️ Keranjang</h3>
+        <h3 class="cart-sidebar__title" id="cart-title">🛍️ Keranjang</h3>
         <button
           class="cart-sidebar__close"
           onclick="CartView.close()"
@@ -277,14 +275,14 @@
     </aside>
 
     <!-- PRODUCT DETAIL MODAL -->
-    <div id="product-modal">
+    <div id="product-modal" role="dialog" aria-modal="true" aria-labelledby="pmodal-name" tabindex="-1">
       <div id="product-modal-content"></div>
     </div>
 
     <!-- ORDER MODAL -->
-    <div class="modal-overlay" id="order-modal" aria-modal="true" role="dialog">
+    <div class="modal-overlay" id="order-modal" aria-modal="true" role="dialog" aria-labelledby="order-title" tabindex="-1">
       <div class="modal-box">
-        <h3 class="modal-box__title">Detail Pesanan</h3>
+        <h3 class="modal-box__title" id="order-title">Detail Pesanan</h3>
         <p class="modal-box__sub">
           Isi data untuk konfirmasi pesanan via WhatsApp
         </p>
@@ -294,6 +292,7 @@
             class="form-input"
             id="order-name"
             type="text"
+            maxlength="100"
             placeholder="Contoh: Siti Aminah"
             autocomplete="name"
           />
@@ -453,11 +452,13 @@
             class="form-input"
             id="order-note"
             rows="2"
+            maxlength="500"
             placeholder="Permintaan khusus..."
           ></textarea>
         </div>
         <!-- Ringkasan di akhir: ongkir sudah sesuai pilihan di atas -->
         <div class="order-summary" id="order-summary" aria-live="polite"></div>
+        <p class="field-error hidden" id="order-submit-error" role="alert"></p>
         <div class="modal-actions">
           <button
             class="btn-primary btn-primary--green btn-primary--full"
@@ -477,6 +478,9 @@
       id="confirm-modal"
       aria-modal="true"
       role="dialog"
+      aria-labelledby="confirm-title"
+      aria-describedby="confirm-message"
+      tabindex="-1"
     >
       <div class="modal-box confirm-box">
         <div class="confirm-icon">🗑️</div>
@@ -503,6 +507,8 @@
       id="success-modal"
       aria-modal="true"
       role="dialog"
+      aria-labelledby="success-title"
+      tabindex="-1"
     >
       <div class="modal-box" id="success-modal-content"></div>
     </div>
@@ -513,9 +519,9 @@
       id="wishlist-overlay"
       onclick="WishlistView.close()"
     ></div>
-    <aside class="cart-sidebar" id="wishlist-sidebar">
+    <aside class="cart-sidebar" id="wishlist-sidebar" role="dialog" aria-modal="true" aria-labelledby="wishlist-title" tabindex="-1">
       <div class="cart-sidebar__header">
-        <h3 class="cart-sidebar__title">❤️ Wishlist</h3>
+        <h3 class="cart-sidebar__title" id="wishlist-title">❤️ Wishlist</h3>
         <button
           class="cart-sidebar__close"
           onclick="WishlistView.close()"

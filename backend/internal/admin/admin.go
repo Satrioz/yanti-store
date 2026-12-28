@@ -78,6 +78,7 @@ func New(c Config) *Handler {
 		"datetime":      func(t time.Time) string { return t.In(domain.WIB).Format("02/01/2006 15:04") },
 		"waChat":        waChatLink,
 		"waPreview":     waPreview,
+		"payBy":         payBy,
 		"expiresAt":     expiresAt,
 		"pct": func(v, max int) int {
 			if max <= 0 {
