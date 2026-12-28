@@ -8,15 +8,47 @@
       e.preventDefault();
       askConfirm(msg, form.getAttribute("data-confirm-ok") || "Lanjutkan", function () {
         form.confirmed = true;
-        form.requestSubmit();
+        form.requestSubmit(e.submitter);
       });
       return;
     }
     if (form.method === "get") return; // a filter: the button must work again after Back
     // Prevent double submits
-    var btn = form.querySelector("button:not([type=button])");
-    if (btn) setTimeout(function () { btn.disabled = true; }, 0);
+    setTimeout(function () {
+      form.querySelectorAll("button:not([type=button])").forEach(function (b) { b.disabled = true; });
+    }, 0);
+    if (e.submitter && e.submitter.hasAttribute("data-chat")) {
+      e.preventDefault();
+      submitThenChat(form);
+    }
   });
+
+  // Saves the new status, then opens the chat that fits it. The tab is opened
+  // before the request, because browsers block window.open() after waiting, and
+  // it is closed again when the status could not be saved. When the tab itself
+  // is blocked, the reloaded page still offers the chat button.
+  function submitThenChat(form) {
+    var tab = window.open("", "_blank");
+    var next = "";
+    fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)) })
+      .then(function (res) {
+        if (res.redirected) next = res.url;
+        if (new URL(res.url).searchParams.get("ok") !== "status") return "";
+        return res.text();
+      })
+      .then(function (html) {
+        var link = new DOMParser().parseFromString(html, "text/html").getElementById("chat-link");
+        if (!tab) return;
+        if (!link) return tab.close();
+        tab.opener = null;
+        tab.location.href = link.href;
+      })
+      .catch(function () { if (tab) tab.close(); })
+      .then(function () {
+        if (next) location.href = next;
+        else location.reload(); // no answer: show what the server really has
+      });
+  }
 
   // Confirmation dialog in the panel's own style. Cancel has the first focus,
   // so a stray Enter never deletes anything.

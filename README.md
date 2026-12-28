@@ -57,7 +57,8 @@ Semua dari HP, lewat panel admin:
 
 - **Ringkasan**: omzet bulan ini, grafik 6 bulan, produk terlaris, stok yang menipis.
 - **Pesanan**: kirim rincian dan tagihan ke WhatsApp pelanggan, konfirmasi setelah uang
-  masuk, lalu tandai dikirim dan selesai. Isi chat mengikuti tahap pesanan; bila batal, alasannya ikut ditulis.
+  masuk, lalu tandai dikirim dan selesai. Status dan chat ke pelanggan cukup
+  satu tombol, dan isi chat mengikuti tahap pesanan; bila batal, alasannya ikut ditulis.
   Cari lewat nama, nomor WA, nomor pesanan, atau produk; saring menurut waktu, bayar, dan kirim.
 - **Riwayat per bulan**: lihat omzet tiap bulan dan unduh pesanannya sebagai CSV untuk Excel.
   Pesanan percobaan bisa dihapus semua dari Pengaturan (database dicadangkan dulu).

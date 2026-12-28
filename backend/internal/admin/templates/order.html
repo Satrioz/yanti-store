@@ -36,16 +36,10 @@
     <p class="alert alert--warn small"><span>Nomor rekening / QRIS belum diisi, jadi tidak ikut di tagihan.
       <a href="/admin/settings">Isi di Pengaturan</a></span></p>
     {{end}}
-    {{if $next}}<h3 class="step">1. Chat pelanggan</h3>{{end}}
-    <a class="btn btn--wa btn--block" href="{{waChat $o.CustomerPhone .Data.Chat.Text}}" target="_blank" rel="noopener">
-      {{icon "chat"}}{{.Data.Chat.Label}}
-    </a>
-    <details class="reveal">
-      <summary class="btn btn--ghost btn--block">{{icon "eye"}}<span class="reveal__closed">Lihat isi pesan</span><span class="reveal__open">Tutup isi pesan</span>{{icon "down"}}</summary>
-      <div class="chat-preview"><p class="pre">{{waPreview .Data.Chat.Text}}</p></div>
-    </details>
+    {{if eq $o.Status "menunggu"}}<h3 class="step">1. Chat pelanggan</h3>{{end}}
+    {{if or (eq $o.Status "menunggu") (not $next)}}{{template "chat" .Data}}{{end}}
     {{if $next}}
-      <h3 class="step">2. {{if $pay}}Setelah uang masuk{{else if eq $o.Status "menunggu"}}Setelah pelanggan setuju{{else if eq $o.Status "dikonfirmasi"}}Setelah barang siap{{else}}Setelah barang diterima{{end}}</h3>
+      <h3 class="step">{{if eq $o.Status "menunggu"}}2. {{end}}{{if $pay}}Setelah uang masuk{{else if eq $o.Status "menunggu"}}Setelah pelanggan setuju{{else if eq $o.Status "dikonfirmasi"}}Setelah barang siap{{else}}Setelah barang diterima{{end}}</h3>
       {{if $pay}}<p class="small">Cek dulu di rekening atau QRIS Anda, jangan hanya dari foto bukti transfer.</p>{{end}}
       {{if eq $o.Status "menunggu"}}
       <p class="muted small">Stok sedang ditahan untuk pesanan ini.{{if and $pay (ne $o.DeliveryMethod "luar")}} Batas bayar di tagihan: {{payBy $o.CreatedAt}} WIB.{{end}} Jika tidak dikonfirmasi,
@@ -57,9 +51,14 @@
           {{if $pay}}data-confirm="{{if eq $o.DeliveryMethod "luar"}}Pembayaran pesanan #{{$o.ID}} (barang {{rupiah $o.Total}} + ongkir){{else}}Uang {{rupiah $o.Total}} untuk pesanan #{{$o.ID}}{{end}} sudah benar-benar masuk?" data-confirm-ok="Ya, sudah masuk"{{end}}>
           <input type="hidden" name="csrf" value="{{$.Session.CSRFToken}}" />
           <input type="hidden" name="status" value="{{.}}" />
-          <button class="btn btn--primary btn--block">
-            {{if eq . "dikonfirmasi"}}{{icon "check"}}{{if $pay}}Pembayaran diterima{{else}}Konfirmasi pesanan{{end}}{{else if eq . "dikirim"}}{{icon "truck"}}Tandai dikirim / siap diambil{{else}}{{icon "check"}}Tandai selesai{{end}}
+          {{if eq . "selesai"}}
+          <button class="btn btn--primary btn--block">{{icon "check"}}Tandai selesai</button>
+          {{else}}
+          <button class="btn btn--primary btn--block" data-chat>
+            {{if eq . "dikirim"}}{{icon "truck"}}{{if eq $o.DeliveryMethod "ambil"}}Siap diambil{{else}}Sudah dikirim{{end}}{{else}}{{icon "check"}}{{if $pay}}Pembayaran diterima{{else}}Konfirmasi pesanan{{end}}{{end}} &amp; kabari
           </button>
+          <button class="btn btn--ghost btn--block btn--second">Ubah status tanpa chat</button>
+          {{end}}
         </form>
       {{end}}{{end}}
       </div>
@@ -88,6 +87,10 @@
         </form>
       </details>
       {{end}}{{end}}
+      {{if ne $o.Status "menunggu"}}
+      <h3 class="step">Perlu kirim chat lagi?</h3>
+      {{template "chat" .Data}}
+      {{end}}
     {{else}}
       <p class="muted small">Pesanan sudah {{statusLabel $o.Status | printf "%s"}}. Status tidak bisa diubah lagi.</p>
     {{end}}
@@ -114,4 +117,14 @@
     </tfoot>
   </table></div>
 </section>
+{{end}}
+
+{{define "chat"}}
+    <a id="chat-link" class="btn btn--wa btn--block" href="{{waChat .Phone .Chat.Text}}" target="_blank" rel="noopener">
+      {{icon "chat"}}{{.Chat.Label}}
+    </a>
+    <details class="reveal">
+      <summary class="btn btn--ghost btn--block">{{icon "eye"}}<span class="reveal__closed">Lihat isi pesan</span><span class="reveal__open">Tutup isi pesan</span>{{icon "down"}}</summary>
+      <div class="chat-preview"><p class="pre">{{waPreview .Chat.Text}}</p></div>
+    </details>
 {{end}}

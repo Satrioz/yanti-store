@@ -189,6 +189,7 @@ func (h *Handler) orderDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	h.render(w, r, "order", pageData{Title: fmt.Sprintf("Pesanan #%d", o.ID), Nav: "orders", Data: map[string]any{
 		"Order": o,
+		"Phone": o.CustomerPhone,
 		"Chat":  orderChat(o, info.StoreSettings),
 		"NoBankInfo": o.Status == domain.StatusPending && o.PaymentMethod == domain.PaymentTransfer &&
 			info.BankInfo == "",

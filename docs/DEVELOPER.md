@@ -147,6 +147,8 @@ Tidak ada endpoint publik untuk membaca pesanan; pesanan hanya terlihat di admin
   saat pesanan dibatalkan.
 - **Status pesanan:** `menunggu → dikonfirmasi → dikirim → selesai`, dan `batal` dari
   menunggu/dikonfirmasi. Transisi diatur di `domain/order.go`.
+- **Tombol "& kabari"** (`data-chat`, `submitThenChat` di `admin.js`): menyimpan status, lalu
+  membuka chat dari `#chat-link` di halaman berikutnya. Tanpa JS, tombolnya hanya mengubah status.
 - **Chat admin ke pelanggan** disusun di `admin/messages.go` menurut status, cara bayar, dan
   cara kirim. Jangan pakai emoji di pesan WhatsApp: rusak di WhatsApp Desktop lewat link `wa.me`.
 - **Pengiriman & pembayaran tidak punya default value:** pembeli harus memilih, dan server

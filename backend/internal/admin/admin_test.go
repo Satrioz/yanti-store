@@ -253,11 +253,19 @@ func TestOrderStatusFlow(t *testing.T) {
 	if !strings.Contains(page, "Konfirmasi pesanan") || !strings.Contains(page, "wa.me/6281234567890") {
 		t.Error("order page missing confirm button or WA link")
 	}
+	if !strings.Contains(page, `data-chat>`) || strings.Count(page, `id="chat-link"`) != 1 {
+		t.Error("pending order must offer confirm-and-chat, with one chat link")
+	}
 
 	e.post(t, "/admin/orders/1/status", url.Values{"csrf": {csrf}, "status": {"dikonfirmasi"}})
 	got, _ := e.orders.GetByID(o.ID)
 	if got.Status != domain.StatusConfirmed {
 		t.Fatalf("status = %s", got.Status)
+	}
+	// admin.js opens the chat link of the page that follows the status change.
+	_, page = e.get(t, "/admin/orders/1?ok=status")
+	if strings.Count(page, `id="chat-link"`) != 1 || !strings.Contains(page, "sudah dikonfirmasi dan sedang kami siapkan") {
+		t.Error("confirmed order page has no matching chat link")
 	}
 	res := e.post(t, "/admin/orders/1/status", url.Values{"csrf": {csrf}, "status": {"selesai"}})
 	if !strings.Contains(res.Header.Get("Location"), "err=") {
