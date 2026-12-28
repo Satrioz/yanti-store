@@ -11,7 +11,7 @@ Ubah status di file ini dalam PR yang sama dengan pekerjaannya.
 | # | Pekerjaan | Tahap | Ukuran | Status |
 |---|---|---|---|---|
 | 1 | [Deploy & data asli](#1-deploy--data-asli) | Peluncuran | S | ⬜ |
-| 2 | [CI di GitHub Actions](#2-ci-di-github-actions) | Peluncuran | S | 🟨 |
+| 2 | [CI di GitHub Actions](#2-ci-di-github-actions) | Peluncuran | S | ✅ |
 | 3 | [Tes end-to-end frontend](#3-tes-end-to-end-frontend) | Peluncuran | M | ⬜ |
 | 4 | [Backup ke luar server](#4-backup-ke-luar-server) | Peluncuran | S | ⬜ |
 | 5 | [Notifikasi pesanan baru (Telegram)](#5-notifikasi-pesanan-baru-telegram) | v0.3 | M | ⬜ |
